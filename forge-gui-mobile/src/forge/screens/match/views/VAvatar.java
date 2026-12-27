@@ -215,7 +215,7 @@ public class VAvatar extends FDisplayObject {
         if (Forge.hasGamepad()) {
             if (MatchController.getView().selectedPlayerPanel() != null) {
                 if (MatchController.getView().selectedPlayerPanel().getPlayer() == player) {
-                    FSelectionBox.draw(g, Color.ORANGE, w / 16f, 0, 0, w, h);
+                    FSelectionBox.drawCursor(g, Color.ORANGE, w / 16f, 0, 0, w, h);
                 }
             }
         }

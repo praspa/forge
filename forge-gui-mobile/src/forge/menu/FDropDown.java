@@ -65,6 +65,11 @@ public abstract class FDropDown extends FScrollPane {
         return container;
     }
 
+    /** Whether this is open in front of its container, unlike a menu that landscape mode always shows. */
+    public boolean isPopup() {
+        return isVisible() && backdrop != null;
+    }
+
     public void update() {
         if (isVisible()) {
             updateSizeAndPosition();

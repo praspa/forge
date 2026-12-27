@@ -773,7 +773,7 @@ public class MatchScreen extends FScreen {
     //hover preview keeps using the existing magnifier setting, drag preview always shows
     private boolean isHoverPreviewEnabled() {
         //cheap checks first, the preference lookup last
-        return Forge.magnify && Forge.magnifyToggle
+        return (Forge.magnify || Forge.hasGamepad()) && Forge.magnifyToggle
                 && (!GuiBase.isMobile() || Forge.hasGamepad())
                 && FModel.getPreferences().getPrefBoolean(FPref.UI_ENABLE_MAGNIFIER);
     }
