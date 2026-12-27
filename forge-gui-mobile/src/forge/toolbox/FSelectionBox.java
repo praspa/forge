@@ -65,6 +65,11 @@ public final class FSelectionBox {
     public static void draw(final Graphics g, final Color color, final float thickness, final float x, final float y, final float w, final float h) {
         if (!FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_TARGET_BOX))
             return;
+        drawCursor(g, color, thickness, x, y, w, h);
+    }
+
+    /** Box around what the gamepad has selected, always shown since the player can't aim without it. */
+    public static void drawCursor(final Graphics g, final Color color, final float thickness, final float x, final float y, final float w, final float h) {
         syncFrame();
         g.drawAlternatingDashedRect(thickness, color, CHOSEN_COLOR, x, y, w, h, DASH, framePhase);
     }

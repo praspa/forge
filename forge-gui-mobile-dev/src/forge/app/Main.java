@@ -203,6 +203,22 @@ public class Main {
         }
 
         @Override
+        public void showSystemKeyboard() {
+            if (!"1".equals(System.getenv("SteamDeck"))) {
+                return;
+            }
+            try {
+                ProcessBuilder steam = new ProcessBuilder("steam", "steam://open/keyboard");
+                //Steam's overlay and runtime libraries are meant for the game, not for Steam itself
+                steam.environment().remove("LD_PRELOAD");
+                steam.environment().remove("LD_LIBRARY_PATH");
+                steam.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            } catch (IOException e) {
+                System.err.println("Could not open the Steam keyboard: " + e.getMessage());
+            }
+        }
+
+        @Override
         public synchronized Map<String, String> getSystemFonts() {
             if (systemFonts == null) {
                 systemFonts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);

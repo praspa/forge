@@ -127,6 +127,12 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
             }
         }
 
+        private int indexOf(T element) {
+            synchronized (lock) {
+                return internalList.indexOf(element);
+            }
+        }
+
         private void clear() {
             synchronized (lock) {
                 internalList.clear();
@@ -932,7 +938,71 @@ public class ImageView<T extends InventoryItem> extends ItemView<T> {
         }
 
         ItemInfo itemInfo = orderedItems.get().get(index);
+        itemInfo.group.scrollIntoView(itemInfo); //piles scroll sideways within their group
         getScroller().scrollIntoView(itemInfo);
+    }
+
+    /** Whether cards are stacked in side by side piles, so the next index isn't the next card to the right. */
+    public boolean isPiled() {
+        return pileBy != null;
+    }
+
+    /**
+     * Find the card next to the selected one on screen when piled.
+     * @param dx -1 or 1 for the pile to the left or right
+     * @param dy -1 or 1 for the card above or below, continuing in the previous or next group
+     * @return its index, or the selected index if there is nothing in that direction
+     */
+    public int getNeighborIndex(int dx, int dy) {
+        final int current = getSelectedIndex();
+        if (current < 0 || current >= orderedItems.get().size()) {
+            return 0;
+        }
+        final ItemInfo selected = orderedItems.get().get(current);
+        final Group group = selected.group;
+
+        if (!group.isCollapsed) {
+            for (int i = 0; i < group.piles.size(); i++) {
+                final int row = group.piles.get(i).items.indexOf(selected);
+                if (row < 0) {
+                    continue;
+                }
+                if (dx != 0) {
+                    final int next = i + dx;
+                    if (next < 0 || next >= group.piles.size()) {
+                        return current;
+                    }
+                    final Pile pile = group.piles.get(next);
+                    return pile.items.get(Math.min(row, pile.items.size() - 1)).index;
+                }
+                final Pile pile = group.piles.get(i);
+                if (row + dy >= 0 && row + dy < pile.items.size()) {
+                    return pile.items.get(row + dy).index;
+                }
+                break;
+            }
+        }
+        if (dy == 0) {
+            return current;
+        }
+
+        //go on to the closest pile in the next group that shows any cards
+        final float x = selected.getLeft() - group.getScrollLeft();
+        for (int i = groups.get().indexOf(group) + dy; i >= 0 && i < groups.get().size(); i += dy) {
+            final Group other = groups.get().get(i);
+            if (other.isCollapsed || other.piles.isEmpty()) {
+                continue;
+            }
+            Pile closest = other.piles.get(0);
+            for (int j = 1; j < other.piles.size(); j++) {
+                final Pile pile = other.piles.get(j);
+                if (Math.abs(pile.getLeft() - other.getScrollLeft() - x) < Math.abs(closest.getLeft() - other.getScrollLeft() - x)) {
+                    closest = pile;
+                }
+            }
+            return closest.items.get(dy > 0 ? 0 : closest.items.size() - 1).index;
+        }
+        return current;
     }
 
     @Override

@@ -242,6 +242,10 @@ public class FLabel extends FDisplayObject implements IButton {
         command = command0;
     }
 
+    public boolean isTappable() {
+        return command != null || selectable;
+    }
+
     public float getAlphaComposite() {
         return alphaComposite;
     }

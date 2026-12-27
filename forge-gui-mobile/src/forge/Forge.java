@@ -9,6 +9,7 @@ import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.controllers.Controller;
 import com.badlogic.gdx.controllers.ControllerAdapter;
 import com.badlogic.gdx.controllers.ControllerListener;
+import com.badlogic.gdx.controllers.ControllerMapping;
 import com.badlogic.gdx.controllers.Controllers;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.*;
@@ -23,6 +24,7 @@ import forge.adventure.stage.MapStage;
 import forge.adventure.stage.WorldStage;
 import forge.adventure.util.Config;
 import forge.adventure.util.JSONStringLoader;
+import forge.adventure.util.KeyBinding;
 import forge.adventure.world.WorldSave;
 import forge.animation.ForgeAnimation;
 import forge.assets.Assets;
@@ -204,6 +206,8 @@ public class Forge implements ApplicationListener {
         inputProcessor = new MainInputProcessor();
 
         Gdx.input.setInputProcessor(inputProcessor);
+        if (!GuiBase.isMobile())
+            enableControllerListener();
         /*
          Set CatchBackKey here and exit the app when you hit the
          back button while the textures,fonts,etc are still loading,
@@ -302,11 +306,11 @@ public class Forge implements ApplicationListener {
     }
 
     public static boolean hasGamepad() {
-        //Classic Mode Various Screen GUI are not yet supported, needs control mapping for each screens
-        if (isMobileAdventureMode) {
-            return hasGamepad && isLandscapeMode(); //portrait is not supported for Gamepad
+        if (!hasGamepad || !isLandscapeMode()) {
+            return false; //portrait is not supported for Gamepad
         }
-        return false;
+        //in Classic Mode a connected gamepad must not change what the keyboard and mouse do
+        return isMobileAdventureMode || lastInputWasController;
     }
 
     public static void setWindowFocus(boolean focused) {
@@ -322,6 +326,7 @@ public class Forge implements ApplicationListener {
     }
 
     private static void haltControllerInput() {
+        GamepadCursor.releaseAll();
         if (!isMobileAdventureMode) {
             return;
         }
@@ -1024,6 +1029,7 @@ public class Forge implements ApplicationListener {
         if (hueFragTime > 6.29f)
             hueFragTime = 0f;
 
+        GamepadCursor.update(delta);
         // get classic/splash/transition/closing screen in priority order
         FContainer screen = getHierachyScreen();
         if (screen == null) {
@@ -1033,6 +1039,7 @@ public class Forge implements ApplicationListener {
             }
             // render overlay on top of adventure screen
             OverlayText.getInstance().render(delta);
+            GamepadCursor.draw();
             // render framerate if enabled
             FrameRate.getInstance().render(showFPS);
             return;
@@ -1042,6 +1049,7 @@ public class Forge implements ApplicationListener {
         // render classic
         Classic.getInstance().render(screen);
         DiceOverlay.getInstance().render();
+        GamepadCursor.draw();
         FrameRate.getInstance().render(showFPS);
     }
 
@@ -1128,6 +1136,7 @@ public class Forge implements ApplicationListener {
             e.printStackTrace();
         }
         Dscreens.clear();
+        GamepadCursor.dispose();
         // don't call getInstance() or they will be recreated on dispose
         safeDispose(
             DiceOverlay.instance,
@@ -1251,6 +1260,9 @@ public class Forge implements ApplicationListener {
     }
     public static void setOnScreenKeyboard(boolean val, boolean numeric) {
         Gdx.input.setOnscreenKeyboardVisible(val, numeric ? Input.OnscreenKeyboardType.NumberPad : Input.OnscreenKeyboardType.Default);
+        if (val) {
+            getDeviceAdapter().showSystemKeyboard();
+        }
     }
 
     public static boolean endKeyInput() {
@@ -1628,7 +1640,9 @@ public class Forge implements ApplicationListener {
             }
 
             boolean handled;
-            if (KeyInputAdapter.isShiftKeyDown()) {
+            if (Math.abs(amountX) > Math.abs(amountY)) {
+                handled = pan(mouseMovedX, mouseMovedY, -Utils.AVG_FINGER_WIDTH * amountX, 0, false);
+            } else if (KeyInputAdapter.isShiftKeyDown()) {
                 handled = pan(mouseMovedX, mouseMovedY, -Utils.AVG_FINGER_WIDTH * amountY, 0, false);
             } else {
                 handled = pan(mouseMovedX, mouseMovedY, 0, -Utils.AVG_FINGER_HEIGHT * amountY, true);
@@ -1640,185 +1654,143 @@ public class Forge implements ApplicationListener {
         }
     }
     public static void enableControllerListener() {
-        if (controllerListener == null) {
-            controllerListener = new ControllerAdapter() {
-                @Override
-                public void connected(final Controller controller) {
-                    Gdx.app.log("Controller", "Controller connected: " + controller.getName()
-                            + "/" + controller.getUniqueId());
-                    hasGamepad = true;
-                    if (controller.canVibrate())
-                        controller.startVibration(200,1);
-                }
-                @Override
-                public void disconnected(Controller controller) {
-                    Gdx.app.log("Controller", "Controller disconnected: " + controller.getName()
-                            + "/" + controller.getUniqueId());
-                    hasGamepad = false;
-                }
-
-                @Override
-                public boolean buttonDown(Controller controller, int buttonIndex) {
-                    //System.out.println(controller.getName()+"["+controller.getUniqueId()+"]: "+buttonIndex);
-                    if (!SoundSystem.instance.hasWindowFocus()) {
-                        return false;
-                    }
-                    hasGamepad = true;
-                    lastInputWasController = true;
-                    translateButtons(controller, buttonIndex, true);
-                    return super.buttonDown(controller, buttonIndex);
-                }
-
-                @Override
-                public boolean buttonUp(Controller controller, int buttonIndex) {
-                    if (!SoundSystem.instance.hasWindowFocus()) {
-                        return false;
-                    }
-                    hasGamepad = true;
-                    translateButtons(controller, buttonIndex, false);
-                    return super.buttonUp(controller, buttonIndex);
-                }
-
-                @Override
-                public boolean axisMoved(Controller controller, int axisIndex, float value) {
-                    //System.out.println(controller.getName()+"["+controller.getUniqueId()+"]: axis: "+axisIndex+" - "+value);
-                    if (!SoundSystem.instance.hasWindowFocus()) {
-                        return false;
-                    }
-                    hasGamepad = true;
-                    // Axis deadzone filters joystick drift from counting
-                    if (Math.abs(value) > 0.25f) {
-                        lastInputWasController = true;
-                    }
-                    translateAxis(controller, axisIndex, value);//prevent multi press axis
-                    return super.axisMoved(controller, axisIndex, value);
-                }
-                private void translateAxis(Controller controller, int axisIndex, float value) {
-                    if (!hasGamepad())
-                        return;//adventure only
-                    FContainer container = FOverlay.getTopOverlay();
-                    if (container == null) {
-                        container = currentScreen;
-                    }
-                    if (container != null) {
-                        if (currentScreen instanceof MatchScreen) {
-                            if (4 == axisIndex && value == 1f) { //others are L2Button if missing this axis
-                                container.keyDown(Keys.ENTER);
-                            }
-                            if (5 == axisIndex && value == 1f) { //others are R2 Button if missing this axis
-                                container.keyDown(Keys.ESCAPE);
-                            }
-                            if (controller.getMapping().axisLeftY == axisIndex) {
-                                if (value == 1f)
-                                    container.keyDown(Keys.PAGE_DOWN);
-                            }
-                        /*if (controller.getMapping().axisLeftX == axisIndex) {
-                            if (value == 1f) {
-
-                            }
-                        }*/
-                        }
-                    }
-                }
-                private void translateButtons(Controller controller, int buttonIndex, boolean keyDown) {
-                    if (!hasGamepad())
-                        return; //adventure only
-                    if (!keyDown)
-                        return; //prevent keyup on forgescene
-                    //overlay shoud have priority
-                    FContainer container = FOverlay.getTopOverlay();
-                    if (container == null) {
-                        container = currentScreen;
-                    }
-                    if (container != null) {
-                        if (currentScreen instanceof MatchScreen) {
-                            if (controller.getMapping().buttonL2 == buttonIndex) {//others are axis-4
-                                container.keyDown(Keys.ENTER);
-                            }
-                            if (controller.getMapping().buttonR2 == buttonIndex) {//others are axis-5
-                                container.keyDown(Keys.ESCAPE);
-                            }
-                            if (controller.getMapping().buttonX == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_X);
-                            }
-                            if (controller.getMapping().buttonY == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_Y);
-                            }
-                            if (controller.getMapping().buttonR1 == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_R1);
-                            }
-                            if (controller.getMapping().buttonL1 == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_L1);
-                            }
-                            if (controller.getMapping().buttonDpadDown == buttonIndex) {
-                                container.keyDown(Keys.DPAD_DOWN);
-                            }
-                            if (controller.getMapping().buttonDpadLeft == buttonIndex) {
-                                container.keyDown(Keys.DPAD_LEFT);
-                            }
-                            if (controller.getMapping().buttonDpadRight == buttonIndex) {
-                                container.keyDown(Keys.DPAD_RIGHT);
-                            }
-                            if (controller.getMapping().buttonDpadUp == buttonIndex) {
-                                container.keyDown(Keys.DPAD_UP);
-                            }
-                            if (controller.getMapping().buttonA == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_A);
-                            }
-                            if (controller.getMapping().buttonB == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_B);
-                            }
-                            if (controller.getMapping().buttonBack == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_SELECT);
-                            }
-                        } else {//Others
-                        /*if (controller.getMapping().buttonL2 == buttonIndex) {//others are axis-4
-                            container.keyDown(Keys.ENTER);
-                        }
-                        if (controller.getMapping().buttonR2 == buttonIndex) {//others are axis-5
-                            container.keyDown(Keys.ESCAPE);
-                        }*/
-                            if (controller.getMapping().buttonDpadDown == buttonIndex) {
-                                container.keyDown(Keys.DPAD_DOWN);
-                            }
-                            if (controller.getMapping().buttonDpadLeft == buttonIndex) {
-                                container.keyDown(Keys.DPAD_LEFT);
-                            }
-                            if (controller.getMapping().buttonDpadRight == buttonIndex) {
-                                container.keyDown(Keys.DPAD_RIGHT);
-                            }
-                            if (controller.getMapping().buttonDpadUp == buttonIndex) {
-                                container.keyDown(Keys.DPAD_UP);
-                            }
-                            if (controller.getMapping().buttonBack == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_SELECT);
-                            }
-                            if (controller.getMapping().buttonB == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_B);
-                            }
-                            if (controller.getMapping().buttonA == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_A);
-                            }
-                            if (controller.getMapping().buttonX == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_X);
-                            }
-                            if (controller.getMapping().buttonY == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_Y);
-                            }
-                            if (controller.getMapping().buttonR1 == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_R1);
-                            }
-                            if (controller.getMapping().buttonL1 == buttonIndex) {
-                                container.keyDown(Keys.BUTTON_L1);
-                            }
-                        }
-                    }
-                }
-            };
+        if (controllerListener != null) {
+            return; //adding it again would handle every button twice
         }
+        controllerListener = new ControllerAdapter() {
+            private static final float TRIGGER_THRESHOLD = 0.6f;
+            private boolean leftTriggerDown, rightTriggerDown;
+
+            @Override
+            public void connected(final Controller controller) {
+                Gdx.app.log("Controller", "Controller connected: " + controller.getName()
+                        + "/" + controller.getUniqueId());
+                hasGamepad = true;
+                if (controller.canVibrate())
+                    controller.startVibration(200,1);
+            }
+
+            @Override
+            public void disconnected(Controller controller) {
+                Gdx.app.log("Controller", "Controller disconnected: " + controller.getName()
+                        + "/" + controller.getUniqueId());
+                hasGamepad = false;
+                GamepadCursor.releaseAll();
+            }
+
+            @Override
+            public boolean buttonDown(Controller controller, int buttonIndex) {
+                if (!SoundSystem.instance.hasWindowFocus()) {
+                    return false;
+                }
+                final int key = KeyBinding.controllerButtonToKey(controller, buttonIndex);
+                hasGamepad = true;
+                lastInputWasController = true;
+                if (GamepadCursor.buttonDown(key)) {
+                    lastInputWasController = true; //the pointer events above count as touch
+                    return true;
+                }
+                sendGamepadKey(key);
+                GamepadCursor.startRepeat(key);
+                return false;
+            }
+
+            @Override
+            public boolean buttonUp(Controller controller, int buttonIndex) {
+                if (!SoundSystem.instance.hasWindowFocus()) {
+                    return false;
+                }
+                hasGamepad = true;
+                return GamepadCursor.buttonUp(KeyBinding.controllerButtonToKey(controller, buttonIndex));
+            }
+
+            @Override
+            public boolean axisMoved(Controller controller, int axisIndex, float value) {
+                if (!SoundSystem.instance.hasWindowFocus()) {
+                    return false;
+                }
+                hasGamepad = true;
+                // Axis deadzone filters joystick drift from counting
+                if (Math.abs(value) > 0.25f) {
+                    lastInputWasController = true;
+                }
+                final ControllerMapping mapping = controller.getMapping();
+                if (axisIndex == mapping.axisLeftX || axisIndex == mapping.axisLeftY) {
+                    GamepadCursor.setStick(true, axisIndex == mapping.axisLeftX, value);
+                    if (isMobileAdventureMode && axisIndex == mapping.axisLeftY && value == 1f && currentScreen instanceof MatchScreen) {
+                        sendKeyToScreen(Keys.PAGE_DOWN);
+                    }
+                } else if (axisIndex == mapping.axisRightX || axisIndex == mapping.axisRightY) {
+                    GamepadCursor.setStick(false, axisIndex == mapping.axisRightX, value);
+                } else if (axisIndex == 4) { //others are L2 Button if missing this axis
+                    leftTriggerDown = triggerMoved(Keys.BUTTON_L2, value, leftTriggerDown);
+                } else if (axisIndex == 5) { //others are R2 Button if missing this axis
+                    rightTriggerDown = triggerMoved(Keys.BUTTON_R2, value, rightTriggerDown);
+                }
+                return false;
+            }
+
+            private boolean triggerMoved(int key, float value, boolean wasDown) {
+                final boolean down = value > TRIGGER_THRESHOLD;
+                if (down == wasDown) {
+                    return down;
+                }
+                if (isMobileAdventureMode && currentScene instanceof HudScene hudScene) {
+                    if (down) {
+                        hudScene.keyDown(key);
+                    } else {
+                        hudScene.keyUp(key);
+                    }
+                } else if (down) {
+                    sendGamepadKey(key);
+                }
+                return down;
+            }
+        };
         Controllers.addListener(controllerListener);
         if (Controllers.getCurrent() != null)
             System.out.println("Gamepad: " + Controllers.getCurrent().getName());
+    }
+
+    /** Hand a gamepad button to the current overlay or screen, for those that handle it themselves. */
+    public static void sendGamepadKey(int key) {
+        if (!hasGamepad()) {
+            return;
+        }
+        switch (key) {
+            case Keys.BUTTON_L2:
+            case Keys.BUTTON_R2:
+                if (currentScreen instanceof MatchScreen) { //the prompt's OK and Cancel buttons
+                    sendKeyToScreen(key == Keys.BUTTON_L2 ? Keys.ENTER : Keys.ESCAPE);
+                }
+                break;
+            case Keys.UNKNOWN:
+            case Keys.BUTTON_START:
+            case Keys.BUTTON_THUMBL:
+            case Keys.BUTTON_THUMBR:
+                break;
+            default:
+                sendKeyToScreen(key);
+                break;
+        }
+    }
+
+    private static void sendKeyToScreen(int key) {
+        FContainer container = FOverlay.getTopOverlay(); //overlay should have priority
+        if (container == null) {
+            container = currentScreen;
+        }
+        if (container != null) {
+            container.keyDown(key);
+        }
+    }
+
+    /** Long press whatever is at this position in the current Classic screen. */
+    public static void longPressAt(float x, float y) {
+        if (inputProcessor instanceof MainInputProcessor processor) {
+            processor.updatePotentialListeners(x, y);
+            processor.longPress(x, y);
+        }
     }
 
     public static void setDesktopAutoOrientation(boolean auto) {

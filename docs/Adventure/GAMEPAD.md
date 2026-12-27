@@ -1,5 +1,7 @@
 Basic Gamepad Support for Adventure Mode
 
+Classic Mode, and the on-screen pointer that both modes have, are described in [Steam Deck](../Steam-Deck-and-Bazzite-Install.md#controls).
+
 Tested using DS4 Controller on Windows and Android.
 
 If using on Windows OS and you have DS4Windows installed, you might experience dual input because of Emulated/Virtual Controller. To fix this you must use HidHide (better than exclusive mode). Refer to the guide here:

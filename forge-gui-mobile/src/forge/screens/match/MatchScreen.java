@@ -88,6 +88,7 @@ public class MatchScreen extends FScreen {
     private final VLog log;
     private final VChat chat;
     private final VStack stack;
+    private final VPhaseTracker phaseTracker; //landscape mode: whose turn it is and the phases, right of the field
     private final VUnifiedPhase unifiedPhase; //compact layout: one phase label for all players, right of the stack menu
     private boolean iconTabsShown; //whether the top menu tabs were last laid out as icons
     private boolean stackSuspended, prevMenuOpen, prevStackShown; //see syncStackWithMenus
@@ -132,6 +133,11 @@ public class MatchScreen extends FScreen {
         playerPanelsList.add(bottomPlayerPanel);
         selectedPlayer = playerPanelsList.size() - 1;
         unifiedPhase = new VUnifiedPhase(this::getPlayerPanelsList);
+        phaseTracker = add(new VPhaseTracker(() -> {
+            if (VPlayerPanel.isUnifiedPhase()) {
+                unifiedPhase.getMenu().toggle();
+            }
+        }));
 
         bottomPlayerPrompt = add(new VPrompt("", "",
                 e -> getGameController().selectButtonOk(),
@@ -446,7 +452,8 @@ public class MatchScreen extends FScreen {
                 //Shift only the open dropdown left of the right-side player controls. The label and menu bar stay put.
                 final float menuInset = topPlayerPanel != null && topPlayerPanel.isCompactRight()
                         ? topPlayerPanel.getColumnWidth() + Utils.scale(4) : 0f;
-                unifiedPhase.getMenu().layoutFor(width, barHeight, height - VPrompt.HEIGHT - barHeight, menuInset);
+                final float trackerInset = isPhaseTrackerShown() ? phaseTracker.getPreferredWidth(width) : 0f;
+                unifiedPhase.getMenu().layoutFor(width, barHeight, height - VPrompt.HEIGHT - barHeight, menuInset + trackerInset);
             } else {
                 unifiedPhase.getMenu().close();
             }
@@ -460,11 +467,33 @@ public class MatchScreen extends FScreen {
             startY = VPrompt.HEIGHT;
             scrollerWidth -= menuBarWidth;
         }
+        phaseTracker.setVisible(isPhaseTrackerShown());
+        if (phaseTracker.isVisible()) { //set before the field, which leaves room for it
+            final float trackerWidth = phaseTracker.getPreferredWidth(width);
+            //the unified label stays at the top right even when the menu bar is hidden
+            final float trackerTop = VPlayerPanel.isUnifiedPhase() ? Math.max(startY, unifiedPhase.getBottom()) : startY;
+            phaseTracker.setBounds(width - trackerWidth, trackerTop, trackerWidth, height - VPrompt.HEIGHT - trackerTop);
+        }
         scroller.setBounds(0, startY, scrollerWidth, height - VPrompt.HEIGHT - startY);
+        if (fieldInset != getPhaseTrackerWidth()) { //its size didn't change, so it wouldn't lay the panels out again
+            fieldInset = getPhaseTrackerWidth();
+            scroller.revalidate();
+        }
         bottomPlayerPrompt.setBounds(0, height - VPrompt.HEIGHT, width, VPrompt.HEIGHT);
         coachTop = startY;
         if (tutorialOverlay != null) { tutorialOverlay.setBounds(0, 0, width, height); }
         layoutCoach();
+    }
+
+    private float fieldInset;
+
+    private boolean isPhaseTrackerShown() {
+        return topPlayerPrompt == null && VPhaseTracker.isTurnedOn(); //no room beside the sideways menu bar
+    }
+
+    /** @return how much of the right side of the screen the phase tracker takes, 0 when it is off */
+    public float getPhaseTrackerWidth() {
+        return phaseTracker.isVisible() ? phaseTracker.getWidth() : 0f;
     }
 
     // The "How to Play" tutorial: a note (the coach) that floats over the field without dimming it, and an overlay that
@@ -773,7 +802,7 @@ public class MatchScreen extends FScreen {
     //hover preview keeps using the existing magnifier setting, drag preview always shows
     private boolean isHoverPreviewEnabled() {
         //cheap checks first, the preference lookup last
-        return Forge.magnify && Forge.magnifyToggle
+        return (Forge.magnify || Forge.hasGamepad()) && Forge.magnifyToggle
                 && (!GuiBase.isMobile() || Forge.hasGamepad())
                 && FModel.getPreferences().getPrefBoolean(FPref.UI_ENABLE_MAGNIFIER);
     }
@@ -1602,7 +1631,8 @@ public class MatchScreen extends FScreen {
             }
         }
 
-        protected ScrollBounds layoutAndGetScrollBounds(float visibleWidth, float visibleHeight) {
+        protected ScrollBounds layoutAndGetScrollBounds(float fullWidth, float visibleHeight) {
+            final float visibleWidth = fullWidth - getPhaseTrackerWidth(); //the background still shows behind the tracker
             float totalHeight = visibleHeight + extraHeight;
             int playerCount = playerPanelsList.size(); //not playerPanels, which still holds players who left
             float avatarHeight = VAvatar.HEIGHT;

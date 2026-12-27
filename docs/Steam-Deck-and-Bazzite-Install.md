@@ -4,6 +4,42 @@ In order to support the SteamDeck "natively" for full Forge Desktop mode, we wou
 
 * You will need to have installed Waydroid first, this reddit post may work for you: https://www.reddit.com/r/SteamDeck/comments/1ay7ev8/how_to_install_waydroid_android_on_your_steam_deck/
 
+## Forge on the Steam Deck from source (native, no Waydroid)
+
+`deploy-to-steamdeck.sh` in the repository root builds the Adventure/Classic client on a Linux PC and copies it to the Deck over SSH. It bundles its own Java, so nothing has to be installed on SteamOS.
+
+1. On the Deck, once, in Desktop Mode -> Konsole: run `passwd` to set a password, then `sudo systemctl enable --now sshd`.
+
+1. On the PC: `./deploy-to-steamdeck.sh` (or `./deploy-to-steamdeck.sh <the Deck's IP>`).
+
+1. In Desktop Mode Steam: Games -> Add a Non-Steam Game -> Browse, show All Files, and pick `/home/deck/Games/Forge/Forge.sh`.
+
+1. In the game's controller settings choose "Gamepad with Mouse Trackpad".
+
+Run the script again to update. Saves, decks and card images are in `~/.forge` and `~/.cache/forge` on the Deck and are left alone. `--build-only` makes a `Forge.tar.gz` to copy over by hand instead.
+
+### Controls
+
+| | Menus (Classic) | Match | Deck editor | Adventure world |
+|---|---|---|---|---|
+| D-pad | Jump between items | Select cards | Select cards | Move |
+| A | Tap (hold for a long press) | Play / choose | Card menu | Deck |
+| B | Back | Close zone | Back | |
+| X | | | | Inventory |
+| Y | Long press | Zoom card | Zoom card | Status |
+| L1 / R1 | Previous / next tab, or scroll | Next player / next zone | List or images / next tab | |
+| L2 / R2 | | OK / Cancel or End Turn | | Leave dungeon / bookmark |
+| Select | | Game menus | Back | Map |
+| Start | Menu | | | Menu |
+| Left stick | Pointer | Pointer (Adventure: down selects the player) | Pointer (Classic) | Move |
+| Right stick | Scroll | Scroll (Adventure: pointer) | Scroll, also sideways (Adventure: pointer) | Pointer |
+
+While the pointer is showing, A taps and Y long presses what is under it. In matches, the deck editor and Adventure it goes away after a few seconds or when you press the D-pad, and the buttons go back to the ones above. The touchscreen and trackpad work everywhere too.
+
+The list on the right of a match shows whose turn it is and the current phase. A dot marks the phases the game stops at, and tapping the list lets you change them. To hide it, turn off Always Show Phases in the settings.
+
+Selecting a text field opens the Steam keyboard. If it doesn't, press Steam + X.
+
 ## Installing Forge Android in Waydroid (Recommended Method)
 Once you've installed Waydroid, you can follow the same steps you would in any Android device.
 

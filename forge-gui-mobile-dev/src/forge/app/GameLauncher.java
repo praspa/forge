@@ -59,11 +59,13 @@ public class GameLauncher {
         Integer heightArg = null;
         boolean portraitArg = false;
         boolean landscapeArg = false;
+        boolean fullscreenArg = false;
         for(String arg : args) {
             if(arg.startsWith("width=")) widthArg = Integer.parseInt(arg.substring(6));
             else if(arg.startsWith("height=")) heightArg = Integer.parseInt(arg.substring(7));
             else if(arg.equalsIgnoreCase("portrait")) portraitArg = true;
             else if(arg.equalsIgnoreCase("landscape")) landscapeArg = true;
+            else if(arg.equalsIgnoreCase("fullscreen")) fullscreenArg = true;
         }
 
         boolean hasBothDims = widthArg != null && heightArg != null;
@@ -127,7 +129,7 @@ public class GameLauncher {
             config.setWindowedMode(mode.width, mode.height);
             config.setWindowPosition(monitor.virtualX, monitor.virtualY);
             config.setResizable(false);
-        } else if (settings.fullScreen) {
+        } else if (settings.fullScreen || fullscreenArg) {
             config.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
             config.setAutoIconify(true);
         } else {

@@ -20,6 +20,7 @@ import forge.util.Utils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class TabPageScreen<T extends TabPageScreen<T>> extends FScreen {
     public static boolean COMPACT_TABS = FModel.getPreferences().getPrefBoolean(FPref.UI_COMPACT_TABS);
@@ -107,6 +108,14 @@ public class TabPageScreen<T extends TabPageScreen<T>> extends FScreen {
                 scrollSelectedTabIntoView();
                 selectedPage.onActivate();
             }
+        }
+    }
+
+    /** Move the selection by this many visible tabs, wrapping around. */
+    public void cycleTabs(int amount) {
+        final List<TabPage<T>> visiblePages = tabPages.stream().filter(TabPage::isTabVisible).collect(Collectors.toList());
+        if (!visiblePages.isEmpty()) {
+            setSelectedPage(visiblePages.get(Math.floorMod(visiblePages.indexOf(selectedPage) + amount, visiblePages.size())));
         }
     }
 

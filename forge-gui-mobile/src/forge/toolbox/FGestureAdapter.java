@@ -41,7 +41,7 @@ public abstract class FGestureAdapter extends InputAdapter {
         @Override
         public void run() {
             if (pressed) {
-                if (Gdx.input.isTouched(0)) {
+                if (Gdx.input.isTouched(0) || GamepadCursor.isPressed()) {
                     if (!longPressed) {
                         longPressed = true;
                         if (longPress(pointer1.x, pointer1.y)) {
@@ -94,7 +94,7 @@ public abstract class FGestureAdapter extends InputAdapter {
             pointer1.set(x, y);
             if (!Gdx.input.isTouched(1)) {
                 // handle single finger press
-                tracker.start(x, y, Gdx.input.getCurrentEventTime());
+                tracker.start(x, y, eventTime());
                 inTapSquare = true;
                 panning = false;
                 pinching = false;
@@ -148,7 +148,7 @@ public abstract class FGestureAdapter extends InputAdapter {
         }
 
         // update tracker
-        tracker.update(x, y, Gdx.input.getCurrentEventTime());
+        tracker.update(x, y, eventTime());
 
         // check if we are still tapping.
         if (inTapSquare && !isWithinTapSquare(x, y, tapSquareCenterX, tapSquareCenterY)) {
@@ -179,7 +179,7 @@ public abstract class FGestureAdapter extends InputAdapter {
             //catch right click and set toggle magnify
             if (inTapSquare) {
                 // handle taps
-                long time = Gdx.input.getCurrentEventTime();
+                long time = eventTime();
                 if (tapCount == 2 //treat 3rd tap as a first tap, and 4th as a double tap
                         || lastTapButton != button
                         || lastTapPointer != pointer
@@ -224,7 +224,7 @@ public abstract class FGestureAdapter extends InputAdapter {
 
         if (inTapSquare) {
             // handle taps
-            long time = Gdx.input.getCurrentEventTime();
+            long time = eventTime();
             if (tapCount == 2 //treat 3rd tap as a first tap, and 4th as a double tap
                     || lastTapButton != button
                     || lastTapPointer != pointer
@@ -257,7 +257,7 @@ public abstract class FGestureAdapter extends InputAdapter {
         if (wasPanning) { // handle no longer panning
             handled = panStop(x, y);
 
-            long time = Gdx.input.getCurrentEventTime();
+            long time = eventTime();
             if (time - tracker.lastTime < flingDelay) { // handle flick/fling if needed
                 tracker.update(x, y, time);
                 float velocityX = tracker.getVelocityX();
@@ -269,6 +269,10 @@ public abstract class FGestureAdapter extends InputAdapter {
             }
         }
         return handled;
+    }
+
+    private static long eventTime() {
+        return GamepadCursor.isInjecting() ? System.nanoTime() : Gdx.input.getCurrentEventTime();
     }
 
     private void startPress() {

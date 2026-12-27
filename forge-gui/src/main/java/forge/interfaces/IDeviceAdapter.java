@@ -39,6 +39,10 @@ public interface IDeviceAdapter {
     default void setMouseConfined(boolean confined) {
     }
 
+    /** Open the system's on-screen keyboard where libGDX can't, such as Steam's on a Steam Deck. Default no-op. */
+    default void showSystemKeyboard() {
+    }
+
     /** The font families installed on the device, each with its font file. Empty where none can be offered. */
     default Map<String, String> getSystemFonts() {
         return Collections.emptyMap();
