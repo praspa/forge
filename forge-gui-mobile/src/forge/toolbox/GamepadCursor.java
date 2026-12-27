@@ -228,7 +228,8 @@ public final class GamepadCursor {
             final InputProcessor input = Gdx.input.getInputProcessor();
             final float amount = SCROLLS_PER_SECOND * delta;
             if (input != null) {
-                inject(() -> input.scrolled(0, scrollY * amount));
+                final boolean sideways = Math.abs(scrollX) > Math.abs(scrollY); //one way at a time, so it doesn't drift
+                inject(() -> input.scrolled(sideways ? scrollX * amount : 0, sideways ? 0 : scrollY * amount));
             }
         }
 

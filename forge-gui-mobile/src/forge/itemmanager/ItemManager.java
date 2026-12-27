@@ -1253,6 +1253,23 @@ public abstract class ItemManager<T extends InventoryItem> extends FContainer im
             }
         }
 
+        if (currentView instanceof ImageView<?> imageView && imageView.isPiled() && getItemCount() > 0) {
+            switch (keyCode) {
+                case Input.Keys.DPAD_RIGHT:
+                    setSelectedIndex(imageView.getNeighborIndex(1, 0));
+                    return true;
+                case Input.Keys.DPAD_LEFT:
+                    setSelectedIndex(imageView.getNeighborIndex(-1, 0));
+                    return true;
+                case Input.Keys.DPAD_DOWN:
+                    setSelectedIndex(imageView.getNeighborIndex(0, 1));
+                    return true;
+                case Input.Keys.DPAD_UP:
+                    setSelectedIndex(imageView.getNeighborIndex(0, -1));
+                    return true;
+            }
+        }
+
         boolean usingListView = currentView == listView;
         switch(keyCode) {
             case Input.Keys.DPAD_RIGHT:

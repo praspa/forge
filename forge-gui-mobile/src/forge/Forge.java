@@ -1640,7 +1640,9 @@ public class Forge implements ApplicationListener {
             }
 
             boolean handled;
-            if (KeyInputAdapter.isShiftKeyDown()) {
+            if (Math.abs(amountX) > Math.abs(amountY)) {
+                handled = pan(mouseMovedX, mouseMovedY, -Utils.AVG_FINGER_WIDTH * amountX, 0, false);
+            } else if (KeyInputAdapter.isShiftKeyDown()) {
                 handled = pan(mouseMovedX, mouseMovedY, -Utils.AVG_FINGER_WIDTH * amountY, 0, false);
             } else {
                 handled = pan(mouseMovedX, mouseMovedY, 0, -Utils.AVG_FINGER_HEIGHT * amountY, true);
