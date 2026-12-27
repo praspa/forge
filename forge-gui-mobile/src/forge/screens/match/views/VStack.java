@@ -299,6 +299,10 @@ public class VStack extends FDropDown {
                     setBounds(left, getTop(), getWidth(), getHeight());
                 }
             }
+            final MatchScreen view = MatchController.getView();
+            if (view != null && getRight() > view.getWidth() - view.getPhaseTrackerWidth()) { //leave the phases visible
+                setBounds(Math.max(0f, view.getWidth() - view.getPhaseTrackerWidth() - getWidth()), getTop(), getWidth(), getHeight());
+            }
             if (Forge.isLandscapeMode()) { //a long stack scrolls instead of covering the match
                 final float limit = Math.round(Forge.getScreenHeight() * LANDSCAPE_MAX_HEIGHT_RATIO);
                 if (getHeight() > limit) {

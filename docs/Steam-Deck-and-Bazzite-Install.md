@@ -32,9 +32,11 @@ Run the script again to update. Saves, decks and card images are in `~/.forge` a
 | Select | | Game menus | Back | Map |
 | Start | Menu | | | Menu |
 | Left stick | Pointer | Pointer (Adventure: down selects the player) | Pointer (Classic) | Move |
-| Right stick | Scroll | Scroll (Adventure: pointer) | Scroll (Adventure: pointer) | Pointer |
+| Right stick | Scroll | Scroll (Adventure: pointer) | Scroll, also sideways (Adventure: pointer) | Pointer |
 
 While the pointer is showing, A taps and Y long presses what is under it. In matches, the deck editor and Adventure it goes away after a few seconds or when you press the D-pad, and the buttons go back to the ones above. The touchscreen and trackpad work everywhere too.
+
+The list on the right of a match shows whose turn it is and the current phase. A dot marks the phases the game stops at, and tapping the list lets you change them. To hide it, turn off Always Show Phases in the settings.
 
 Selecting a text field opens the Steam keyboard. If it doesn't, press Steam + X.
 

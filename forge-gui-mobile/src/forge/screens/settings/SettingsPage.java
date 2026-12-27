@@ -25,6 +25,7 @@ import forge.screens.TabPageScreen.TabPage;
 import forge.screens.home.HomeScreen;
 import forge.screens.match.MatchController;
 import forge.screens.match.views.VPhaseIndicator;
+import forge.screens.match.views.VPhaseTracker;
 import forge.screens.match.views.VPlayerPanel;
 import forge.screens.match.views.VPrompt;
 import forge.sound.MusicPlaylist;
@@ -402,6 +403,18 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                 if (MatchController.instance != null) {
                     MatchController.instance.resetPlayerPanels();
                 }
+                if (MatchController.getView() != null) {
+                    MatchController.getView().revalidate();
+                }
+            }
+        }, 1);
+        lstSettings.addItem(new BooleanSetting(FPref.UI_PHASE_TRACKER,
+            Forge.getLocalizer().getMessageorUseDefault("lblPhaseTracker", "Always Show Phases (Landscape Mode)"),
+            Forge.getLocalizer().getMessageorUseDefault("nlPhaseTracker", "Keeps a list on the right of the battlefield that shows whose turn it is and the current phase.")) {
+            @Override
+            public void select() {
+                super.select();
+                VPhaseTracker.reload();
                 if (MatchController.getView() != null) {
                     MatchController.getView().revalidate();
                 }
