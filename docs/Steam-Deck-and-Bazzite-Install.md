@@ -40,6 +40,8 @@ The list on the right of a match shows whose turn it is and the current phase. A
 
 The large preview of a selected card closes after 4 seconds, or when something new goes on the stack. Press the D-pad to see it again, or Y to keep the card open. Card Magnifier Seconds in the settings changes the time.
 
+In the list view of the deck editor, the D-pad also shows a large preview of the selected card. Touching the list closes it. To turn it off, use Card Preview in Lists in the settings.
+
 Selecting a text field opens the Steam keyboard. If it doesn't, press Steam + X.
 
 ## Installing Forge Android in Waydroid (Recommended Method)

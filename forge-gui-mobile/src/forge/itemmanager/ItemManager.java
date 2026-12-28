@@ -1271,6 +1271,10 @@ public abstract class ItemManager<T extends InventoryItem> extends FContainer im
         }
 
         boolean usingListView = currentView == listView;
+        if (usingListView && (keyCode == Input.Keys.DPAD_UP || keyCode == Input.Keys.DPAD_DOWN
+                || keyCode == Input.Keys.DPAD_LEFT || keyCode == Input.Keys.DPAD_RIGHT)) {
+            listView.setPreviewSelection(true);
+        }
         switch(keyCode) {
             case Input.Keys.DPAD_RIGHT:
             case Input.Keys.PAGE_DOWN:
