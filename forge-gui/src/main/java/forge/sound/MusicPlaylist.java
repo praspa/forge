@@ -3,6 +3,11 @@ package forge.sound;
 import forge.util.MyRandom;
 
 import java.io.File;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
 
 public enum MusicPlaylist {
     BLACK       ("black/"),
@@ -19,24 +24,27 @@ public enum MusicPlaylist {
     MATCH       ("match/");
 
     private final String subDir;
-    private int mostRecentTrackIdx = -1;
+    private final Deque<File> upcoming = new ArrayDeque<>(); //shuffled, so every track plays once before any repeats
+    private File mostRecentTrack;
     private File[] filenames;
-    private static boolean isInvalidated = false;
 
     MusicPlaylist(String subDir0) {
         subDir = subDir0;
     }
 
     public static void invalidateMusicPlaylist() {
-        isInvalidated = true;
+        for (MusicPlaylist playlist : values()) {
+            playlist.filenames = null;
+        }
     }
 
     public String getSubDir() {
         return this.subDir;
     }
 
-    public String getRandomFilename() {
-        if (filenames == null || isInvalidated) {
+    public synchronized String getRandomFilename() {
+        if (filenames == null) {
+            upcoming.clear();
             try {
                 File musicDir = SoundSystem.findMusicDirectory(this);
                 if(musicDir != null)
@@ -51,20 +59,19 @@ public enum MusicPlaylist {
                 e.printStackTrace();
                 filenames = new File[0];
             }
-            isInvalidated = false;
         }
 
         if (filenames.length == 0) { return null; }
-        else if (filenames.length == 1) {
-            mostRecentTrackIdx = 0;
-        }
-        else {
-            int index = MyRandom.getRandom().nextInt(filenames.length - 1);
-            if(index >= mostRecentTrackIdx)
-                index += 1;
-            mostRecentTrackIdx = index;
-        }
 
-        return filenames[mostRecentTrackIdx].getPath();
+        if (upcoming.isEmpty()) {
+            List<File> shuffled = Arrays.asList(filenames.clone());
+            Collections.shuffle(shuffled, MyRandom.getRandom());
+            upcoming.addAll(shuffled);
+            if (upcoming.size() > 1 && upcoming.peek().equals(mostRecentTrack)) {
+                upcoming.add(upcoming.poll()); //don't play the same track twice in a row
+            }
+        }
+        mostRecentTrack = upcoming.poll();
+        return mostRecentTrack.getPath();
     }
 }

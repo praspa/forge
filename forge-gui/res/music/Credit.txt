@@ -3,3 +3,8 @@ Music contained within this folder is credited to:
 Kevin MacLeod (incompetech.com) 
 Licensed under Creative Commons: By Attribution 3.0
 http://creativecommons.org/licenses/by/3.0/
+
+Except for these tracks in the match folder, which were composed for Forge with forge-gui/tools/battle_music.py:
+Dragonfire Gallop, Flight of the Frostbound, Last Stand of the Dragonlords, Siege of the Hellgate, Throne of the Demon King, Wings of the Golden Wyrm
+
+They use the FluidR3 GM soundfont, Copyright (c) 2000-2002, 2008 Frank Wen, released under the MIT license.

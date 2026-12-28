@@ -14,7 +14,7 @@ The resulting directory structure should look something like:
 
 Finally, select your music set in the in-game *Options* or *Preferences* menu.
 
-The game will play a track from your playlist at random. The tracks can use any file name, and the music set can use any folder name. Valid formats may vary depending on platform, but generally `.mp3`, `.wav`, and `.ogg` are the most reliable options.
+The game plays the tracks of your playlist in a random order, and each one once before any repeats. Every game starts a new track. The tracks can use any file name, and the music set can use any folder name. Valid formats may vary depending on platform, but generally `.mp3`, `.wav`, and `.ogg` are the most reliable options.
 
 # Custom Sound Effects
 Custom SFX can be added using a similar process to the above, and using the `%appdata%/Forge/custom/sound/` directory. Create a folder with the name of your sound set, and place sound files inside it. Sounds must use the same file names as the ones in the game's `Forge/res/sound/` directory. The result might look like:
