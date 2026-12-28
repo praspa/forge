@@ -801,8 +801,8 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                 new String[]{"2", "3", "4", "6", "10", "Always"}), 4);
         }
         lstSettings.addItem(new BooleanSetting(FPref.UI_LIST_CARD_PREVIEW,
-            Forge.getLocalizer().getMessageorUseDefault("lblListCardPreview", "Card Preview in Lists (Gamepad)"),
-            Forge.getLocalizer().getMessageorUseDefault("nlListCardPreview", "Shows a large version of the card you select with the D-pad in a list of cards.")), 4);
+            Forge.getLocalizer().getMessageorUseDefault("lblListCardPreview", "Card Preview in Lists and Shops (Gamepad)"),
+            Forge.getLocalizer().getMessageorUseDefault("nlListCardPreview", "Shows a large version of the card you select with the D-pad in a list of cards or an Adventure shop.")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_SHOW_FPS,
             Forge.getLocalizer().getMessage("lblShowFPSDisplay"),
             Forge.getLocalizer().getMessage("nlShowFPSDisplay")) {
