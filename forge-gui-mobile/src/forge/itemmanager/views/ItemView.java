@@ -77,7 +77,12 @@ public abstract class ItemView<T extends InventoryItem> {
         public void drawOverlay(Graphics g) {
             super.drawOverlay(g);
             g.drawRect(1.5f, getBorderColor(), 0, 0, getWidth(), getHeight());
+            drawSelectionPreview(g, getWidth(), getHeight());
         }
+    }
+
+    /** Draw something about the selected item over the view, in the coordinates of the scroller. */
+    protected void drawSelectionPreview(Graphics g, float width, float height) {
     }
 
     protected boolean tap(float x, float y, int count) {

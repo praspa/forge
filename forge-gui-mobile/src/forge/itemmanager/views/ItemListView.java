@@ -33,12 +33,18 @@ import forge.assets.FSkinColor;
 import forge.assets.FSkinColor.Colors;
 import forge.assets.FSkinFont;
 import forge.assets.FSkinImage;
+import forge.card.CardRenderer;
+import forge.card.CardRenderer.CardStackPosition;
 import forge.item.InventoryItem;
+import forge.item.PaperCard;
 import forge.itemmanager.ColumnDef;
 import forge.itemmanager.ItemColumn;
 import forge.itemmanager.ItemManager;
 import forge.itemmanager.ItemManagerConfig;
 import forge.itemmanager.ItemManagerModel;
+import forge.localinstance.properties.ForgePreferences.FPref;
+import forge.model.FModel;
+import forge.toolbox.FCardPanel;
 import forge.toolbox.FCheckBox;
 import forge.toolbox.FDisplayObject;
 import forge.toolbox.FList;
@@ -59,9 +65,12 @@ public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
         return FSkinColor.get(Colors.CLR_ACTIVE);
     }
 
+    private static final int PREVIEW_MANA_SYMBOLS = 6; //room kept free for the mana costs right of the card preview
+
     private final ItemList list = new ItemList();
     private final ItemListModel listModel;
     private final List<Integer> selectedIndices = new ArrayList<>();
+    private boolean previewSelection;
 
     public ItemListModel getListModel() {
         return listModel;
@@ -150,6 +159,25 @@ public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
         if (selectedIndices.isEmpty())
             return;
         list.longPress(list.screenPos.x, list.screenPos.y+list.getItemStartPosition(getSelectedIndex())-list.getListItemRenderer().getItemHeight());
+    }
+
+    /** Show the selected card at a readable size, from when the D-pad selects a card until the list is touched. */
+    public void setPreviewSelection(boolean value) {
+        previewSelection = value;
+    }
+
+    @Override
+    protected void drawSelectionPreview(Graphics g, float width, float height) {
+        if (!previewSelection || maxSelections > 1 || !Forge.hasGamepad() || itemManager.isContextMenuOpen()
+                || !(getSelectedItem() instanceof PaperCard card)
+                || !FModel.getPreferences().getPrefBoolean(FPref.UI_LIST_CARD_PREVIEW)) {
+            return;
+        }
+        final float right = width - PREVIEW_MANA_SYMBOLS * CardRenderer.MANA_SYMBOL_SIZE - 3 * FList.PADDING;
+        //leave the start of the rows free for the card names
+        final float w = Math.min((height - 2 * FList.PADDING) / FCardPanel.ASPECT_RATIO, right - width * 0.4f);
+        final float h = w * FCardPanel.ASPECT_RATIO;
+        CardRenderer.drawCard(g, card, right - w, (height - h) / 2, w, h, CardStackPosition.Top);
     }
 
     @Override
@@ -293,6 +321,7 @@ public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
 
         @Override
         public boolean press(float x, float y) {
+            previewSelection = false;
             if (renderer.allowPressEffect(this, x, y)) {
                 return super.press(x, y);
             }
