@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
@@ -41,6 +42,7 @@ import forge.deck.CardPool;
 import forge.deck.Deck;
 import forge.deck.DeckSection;
 import forge.item.PaperCard;
+import forge.model.FModel;
 import forge.sound.SoundEffectType;
 import forge.sound.SoundSystem;
 import forge.util.ItemPool;
@@ -103,6 +105,8 @@ public class RewardScene extends UIScene {
     private final Array<Deck> pendingDecks = new Array<>();
     private ShopActor deckShop;
     private String deckSlotMessage;
+    private boolean previewSelection;
+    private RewardActor previewed;
 
     private RewardScene() {
         super(Forge.isLandscapeMode() ? "ui/items.json" : "ui/items_portrait.json");
@@ -132,6 +136,64 @@ public class RewardScene extends UIScene {
         deckSlotLabel.setAlignment(Align.center);
         deckSlotLabel.setVisible(false);
         stage.addActor(deckSlotLabel);
+        stage.addCaptureListener(new InputListener() {
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                if (pointer >= 0) // button presses arrive as touches without a pointer
+                    previewSelection = false;
+                return false;
+            }
+        });
+    }
+
+    @Override
+    public boolean keyPressed(int keycode) {
+        if (type == Type.Shop && dialogs.isEmpty() && Forge.hasGamepad()
+                && (KeyBinding.Up.isPressed(keycode) || KeyBinding.Down.isPressed(keycode)
+                || KeyBinding.Left.isPressed(keycode) || KeyBinding.Right.isPressed(keycode))) {
+            previewSelection = true;
+            RewardActor.hideHoverPreviews();
+        }
+        return super.keyPressed(keycode);
+    }
+
+    @Override
+    public boolean pointerMoved(int screenX, int screenY) {
+        previewSelection = false;
+        return super.pointerMoved(screenX, screenY);
+    }
+
+    /** Cards the player can't afford can be selected too, to read them. */
+    @Override
+    Array<Selectable> visibleSelection() {
+        Array<Selectable> selectables = super.visibleSelection();
+        for (Selectable selectable : getPossibleSelection()) {
+            if (selectable.actor instanceof BuyButton button && button.isDisabled() && !button.isSold)
+                selectables.add(selectable);
+        }
+        return selectables;
+    }
+
+    /** Show the card selected with the D-pad at a readable size, until the pointer is used. */
+    private void updatePreview() {
+        RewardActor selected = null;
+        if (previewSelection && type == Type.Shop && dialogs.isEmpty()
+                && FModel.getPreferences().getPrefBoolean(FPref.UI_LIST_CARD_PREVIEW)
+                && getSelected() instanceof Selectable<?> selectable
+                && selectable.actor instanceof BuyButton button && !button.isSold) {
+            selected = button.rewardActor;
+        }
+        if (previewed != null && previewed != selected)
+            previewed.hidePreview();
+        previewed = selected;
+        if (previewed != null)
+            previewed.showPreview(stage, cachedCardsContainerActor.getX(),
+                    cachedCardsContainerActor.getX() + cachedCardsContainerActor.getWidth(), stage.getHeight());
+    }
+
+    private void closePreview() {
+        previewSelection = false;
+        updatePreview();
     }
 
     @Override
@@ -173,6 +235,7 @@ public class RewardScene extends UIScene {
     float exitCountDown = 0.0f; //Serves as additional check for when scene is exiting, so you can't double tap too fast.
 
     public void quitScene() {
+        closePreview();
         for (int i = 0; i < generated.size; i++) {
             Actor actor = generated.get(i);
             if (actor instanceof RewardActor rewardActor) {
@@ -360,6 +423,7 @@ public class RewardScene extends UIScene {
     @Override
     public void act(float delta) {
         stage.act(delta);
+        updatePreview();
         ImageCache.getInstance().allowSingleLoad();
         if (doneClicked) {
             if (type == Type.EventReward || type == Type.Loot || type == Type.QuestReward) {
@@ -510,6 +574,7 @@ public class RewardScene extends UIScene {
     }
 
     public void loadRewards(Array<Reward> newRewards, Type type, ShopActor shopActor) {
+        closePreview();
         // the header may still sit on the restock button, so it is put back before a UI Scaling change moves it
         headerLabel.setPosition(headerLabelOrigPos.x, headerLabelOrigPos.y);
         // called before enter(), and the cards are laid out from the layout's card area
@@ -853,6 +918,14 @@ public class RewardScene extends UIScene {
                 setText("[%75][+GoldCoin] " + price + "\n" + Forge.getLocalizer().getMessage("lblOwned") + ": " + collectionPool.count(reward.getCard()));
             else if (Reward.Type.Item.equals(reward.getType()))
                 setText("[%75][+GoldCoin] " + price + "\n" + Forge.getLocalizer().getMessage("lblOwned") + ": " + AdventurePlayer.current().countItem(reward.getItem().name));
+        }
+
+        @Override
+        protected Drawable getBackgroundDrawable() {
+            // the disabled look hides the selection, which the D-pad can move to a card the player can't afford
+            if (isDisabled() && !isSold && hasKeyboardFocus() && getStyle().focused != null)
+                return getStyle().focused;
+            return super.getBackgroundDrawable();
         }
 
         public BuyButton(int id, int i, RewardActor actor, Reward reward, TextraButton style, float shopModifier) {

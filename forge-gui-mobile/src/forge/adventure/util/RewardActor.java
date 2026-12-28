@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
@@ -18,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Container;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Tooltip;
@@ -95,7 +97,7 @@ public class RewardActor extends Actor implements Disposable, ImageFetcher.Callb
     boolean clicked = false;
     boolean sold = false;
     boolean flipOnClick;
-    private boolean hover, hasbackface;
+    private boolean hover, previewing, hasbackface;
     boolean loaded = true;
     boolean alternate = false;
     boolean isRewardShop, showOverlay, canAutoSell;
@@ -1217,6 +1219,40 @@ public class RewardActor extends Actor implements Disposable, ImageFetcher.Callb
         dispose();
     }
 
+    /**
+     * Keep the large version of this reward open without a pointer over it, at the side of the area away from its tile.
+     * Call every frame, since a new image replaces the tooltip.
+     */
+    public void showPreview(Stage stage, float left, float right, float height) {
+        previewing = true;
+        if (tooltip == null)
+            return;
+        Container<ComplexTooltip> container = tooltip.getContainer();
+        container.pack();
+        // a card that is already about as large as its preview needs none, but an item's text is only in the preview
+        if (Reward.Type.Card.equals(reward.type) && container.getHeight() < getHeight() * 1.25f) {
+            hidePreview();
+            return;
+        }
+        float center = localToStageCoordinates(new Vector2(getWidth() / 2, 0)).x;
+        container.setPosition(center < (left + right) / 2 ? right - container.getWidth() : left, (height - container.getHeight()) / 2);
+        if (container.getStage() == null) {
+            container.clearActions(); // hiding it may have left an action that removes it
+            stage.addActor(container);
+        }
+    }
+
+    public void hidePreview() {
+        if (previewing && !hover)
+            hideTooltip(tooltip);
+        previewing = false;
+    }
+
+    /** Close the previews a resting pointer keeps open. */
+    public static void hideHoverPreviews() {
+        RewardTooltipManager.getInstance().hideAll();
+    }
+
     public void addTooltipTo(Actor actor) {
         if (tooltip != null)
             actor.addListener(tooltip);
@@ -1282,7 +1318,7 @@ public class RewardActor extends Actor implements Disposable, ImageFetcher.Callb
     @Override
     public void act(float delta) {
         super.act(delta);
-        if (tooltip != null && !hover && tooltip.getContainer() != null && tooltip.getContainer().hasParent())
+        if (tooltip != null && !hover && !previewing && tooltip.getContainer() != null && tooltip.getContainer().hasParent())
             hideTooltip(tooltip);
         if (Forge.getAssets() != null && Forge.getAssets().manager() != null) {
             Forge.getAssets().manager().update(16);
