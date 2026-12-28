@@ -3,6 +3,7 @@
 - Thanks to the XMage team for permission to use their targeting arrows.
 - Thanks to http://www.freesound.org/browse/ for providing some sound files.
 - Credit to Kevin Macleod for the royalty free music that is used.
+- The power metal match music was composed for Forge with `forge-gui/tools/battle_music.py`, and uses the FluidR3 GM soundfont by Frank Wen (MIT license).
 - Credit to Juhani Junkala for the royalty free music for boss battles - [Link](https://opengameart.org/content/boss-battle-music)
 
 ## Sprites and icons
