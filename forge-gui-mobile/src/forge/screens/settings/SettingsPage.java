@@ -795,6 +795,10 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                         }
                     }
                 },4);
+            lstSettings.addItem(new CustomSelectSetting(FPref.UI_MAGNIFIER_SECONDS,
+                Forge.getLocalizer().getMessageorUseDefault("lblMagnifierSeconds", "Card Magnifier Seconds"),
+                Forge.getLocalizer().getMessageorUseDefault("nlMagnifierSeconds", "How long the larger version of a card stays up. It also closes when something new goes on the stack, unless this is set to Always."),
+                new String[]{"2", "3", "4", "6", "10", "Always"}), 4);
         }
         lstSettings.addItem(new BooleanSetting(FPref.UI_SHOW_FPS,
             Forge.getLocalizer().getMessage("lblShowFPSDisplay"),

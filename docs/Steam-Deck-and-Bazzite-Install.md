@@ -38,6 +38,8 @@ While the pointer is showing, A taps and Y long presses what is under it. In mat
 
 The list on the right of a match shows whose turn it is and the current phase. A dot marks the phases the game stops at, and tapping the list lets you change them. To hide it, turn off Always Show Phases in the settings.
 
+The large preview of a selected card closes after 4 seconds, or when something new goes on the stack. Press the D-pad to see it again, or Y to keep the card open. Card Magnifier Seconds in the settings changes the time.
+
 Selecting a text field opens the Steam keyboard. If it doesn't, press Steam + X.
 
 ## Installing Forge Android in Waydroid (Recommended Method)
