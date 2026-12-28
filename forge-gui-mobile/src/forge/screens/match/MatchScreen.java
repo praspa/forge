@@ -31,6 +31,7 @@ import forge.gamemodes.tutorial.TutorialTarget;
 import forge.toolbox.FDisplayObject;
 import forge.util.Utils;
 import forge.util.collect.FCollectionView;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 
 import com.badlogic.gdx.Input.Keys;
@@ -807,7 +808,33 @@ public class MatchScreen extends FScreen {
                 && FModel.getPreferences().getPrefBoolean(FPref.UI_ENABLE_MAGNIFIER);
     }
 
+    private int previewStackSize;
+    private long previewClosedTime;
+
+    //the preview of a card that stays selected would otherwise hide what the opponent does
+    private boolean isHoverPreviewTimedOut() {
+        final String seconds = FModel.getPreferences().getPref(FPref.UI_MAGNIFIER_SECONDS);
+        if (!StringUtils.isNumeric(seconds)) { return false; } //Always
+        final long now = System.currentTimeMillis();
+        if (Forge.magnifyTime <= previewClosedTime || now - Forge.magnifyTime >= Integer.parseInt(seconds) * 1000L) {
+            return true;
+        }
+        Gdx.graphics.requestRendering(); //to close it in time when nothing else is moving
+        return false;
+    }
+
+    //something new on the stack closes the preview until the player points at a card again
+    private void syncPreviewWithStack() {
+        final GameView game = MatchController.instance.getGameView();
+        final int size = game == null || game.getStack() == null ? 0 : game.getStack().size();
+        if (size > previewStackSize) {
+            previewClosedTime = System.currentTimeMillis();
+        }
+        previewStackSize = size;
+    }
+
     private void drawCardPreview(Graphics g) {
+        syncPreviewWithStack();
         if (!Forge.isLandscapeMode() || CardZoom.isOpen()) { return; }
         try {
             CardView card = null;
@@ -837,7 +864,7 @@ public class MatchScreen extends FScreen {
             }
 
             //mouse or gamepad hover over any card or stack item
-            if (card == null && potentialListener != null && isHoverPreviewEnabled()) {
+            if (card == null && potentialListener != null && isHoverPreviewEnabled() && !isHoverPreviewTimedOut()) {
                 for (FDisplayObject object : potentialListener) {
                     if (object == null || !object.isHovered()) { continue; }
                     if (object instanceof FCardPanel cardPanel) {
@@ -1034,6 +1061,9 @@ public class MatchScreen extends FScreen {
         // TODO: make the keyboard shortcuts configurable on Mobile
         if (Forge.hasGamepad() && ((FMenuBar) getHeader()).isShowingMenu(false) && (keyCode == Keys.ESCAPE || keyCode == Keys.ENTER))
             return false;
+        if (keyCode == Keys.DPAD_UP || keyCode == Keys.DPAD_DOWN || keyCode == Keys.DPAD_LEFT || keyCode == Keys.DPAD_RIGHT) {
+            Forge.magnifyTime = System.currentTimeMillis(); //also brings the preview of the only card in a row back
+        }
         switch (keyCode) {
             case Keys.DPAD_DOWN:
                 if (!((FMenuBar) getHeader()).isShowingMenu(true)) {

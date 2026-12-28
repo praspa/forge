@@ -96,6 +96,7 @@ public class Forge implements ApplicationListener {
     public static boolean magnify = false;
     public static boolean magnifyToggle = true;
     public static boolean magnifyShowDetails = false;
+    public static long magnifyTime = 0; //when the player last pointed at something, the magnified card closes a while after
     public static String cursorName = "";
     private static int continuousRenderingCount = 1; //initialize to 1 since continuous rendering is the default
     private static final Deque<FScreen> Dscreens = new ArrayDeque<>();
@@ -1612,6 +1613,7 @@ public class Forge implements ApplicationListener {
         @Override
         public boolean mouseMoved(int screenX, int screenY) {
             magnify = true;
+            magnifyTime = System.currentTimeMillis();
             mouseMovedX = screenX;
             mouseMovedY = screenY;
             hasGamepad = false; //prevent drawing some panels
