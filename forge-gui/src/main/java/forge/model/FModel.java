@@ -49,7 +49,6 @@ import forge.gamemodes.planarconquest.ConquestUtil;
 import forge.gamemodes.quest.QuestController;
 import forge.gamemodes.quest.QuestWorld;
 import forge.gamemodes.quest.data.QuestPreferences;
-import forge.gamemodes.tournament.TournamentData;
 import forge.gui.FThreads;
 import forge.gui.card.CardPreferences;
 import forge.gui.interfaces.IProgressBar;
@@ -152,13 +151,14 @@ public final class FModel {
         return getSetExclusions().getTags();
     }
 
-    /** Every tag in the edition files, on whole editions or on single prints, with Universes Beyond first. */
+    /** The tags a set picker offers: every tag on whole editions or on single prints, with Universes Beyond first. */
     public static Set<String> getEditionTags() {
         Set<String> tags = SetExclusions.newCodeSet();
         for (CardEdition edition : getMagicDb().getEditions()) {
             tags.addAll(edition.getTags());
             tags.addAll(edition.getPrintTags());
         }
+        tags.remove("ClassicCrop"); // only tells mobile how to crop the art
         Set<String> ordered = new LinkedHashSet<>();
         if (tags.remove("UniversesBeyond"))
             ordered.add("UniversesBeyond");
@@ -263,8 +263,6 @@ public final class FModel {
         return a;
     });
 
-    // Someone should take care of 2 gauntlets here
-    private static TournamentData tournamentData;
     private static GauntletData gauntletData;
     private static final Supplier<LimitedMatch> limitedMatch = Suppliers.memoize(LimitedMatch::new);
 
@@ -658,10 +656,6 @@ public final class FModel {
     public static IStorage<ThemedChaosDraft> getThemedChaosDrafts() {
         return themedChaosDrafts.get();
     }
-
-    public static TournamentData getTournamentData() { return tournamentData; }
-
-    public static void setTournamentData(TournamentData tournamentData0) { tournamentData = tournamentData0;  }
 
     private static final class CardPoolCache implements Supplier<ItemPool<PaperCard>> {
         private final Supplier<ItemPool<PaperCard>> source;
