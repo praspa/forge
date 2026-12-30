@@ -637,6 +637,21 @@ public class CardRenderer {
         g.drawText(type, typeFont, foreColor, x, y, availableTypeWidth, lineHeight, false, Align.left, true);
     }
 
+    /** The width of the mana cost, or attraction lights, on the right of a card's list item. */
+    public static float getCardListItemCostWidth(IPaperCard pc) {
+        final CardView card = CardView.getCardForUi(pc);
+        final CardStateView state = card.getCurrentState();
+        if (card.isSplitCard()) {
+            return CardFaceSymbols.getWidth(card.getLeftSplitState().getManaCost(), MANA_SYMBOL_SIZE)
+                    + CardFaceSymbols.getWidth(card.getAlternateState().getManaCost(), MANA_SYMBOL_SIZE)
+                    + MANA_SYMBOL_SIZE + 2 * MANA_COST_PADDING; //a symbol's width is enough for the "//" between them
+        }
+        if (state.isAttraction()) {
+            return 6 * MANA_SYMBOL_SIZE + MANA_COST_PADDING;
+        }
+        return state.getManaCost().isNoCost() ? 0 : CardFaceSymbols.getWidth(state.getManaCost(), MANA_SYMBOL_SIZE);
+    }
+
     public static boolean cardListItemTap(List<?> cards, int selectedIndex, ActivateHandler activateHandler, float x, float y, int count, boolean compactMode) {
         if (x <= getCardListItemHeight(compactMode) * CARD_ART_RATIO) {
             CardZoom.show(cards, selectedIndex, activateHandler);

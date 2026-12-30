@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.stream.IntStream;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
 
 import forge.Forge;
@@ -48,6 +49,7 @@ import forge.toolbox.FCardPanel;
 import forge.toolbox.FCheckBox;
 import forge.toolbox.FDisplayObject;
 import forge.toolbox.FList;
+import forge.toolbox.GamepadCursor;
 
 
 public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
@@ -66,6 +68,7 @@ public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
     }
 
     private static final int PREVIEW_MANA_SYMBOLS = 6; //room kept free for the mana costs right of the card preview
+    private static final int PREVIEW_MIN_MANA_SYMBOLS = 4; //the same in narrower lists, while no longer cost is in view
 
     private final ItemList list = new ItemList();
     private final ItemListModel listModel;
@@ -168,16 +171,37 @@ public final class ItemListView<T extends InventoryItem> extends ItemView<T> {
 
     @Override
     protected void drawSelectionPreview(Graphics g, float width, float height) {
-        if (!previewSelection || maxSelections > 1 || !Forge.hasGamepad() || itemManager.isContextMenuOpen()
-                || !(getSelectedItem() instanceof PaperCard card)
+        //screens without their own button mapping use the gamepad pointer, which doesn't select the rows it jumps to
+        final int focusedRow = GamepadCursor.getFocusedRow(list);
+        final T item = focusedRow >= 0 ? getItemAtIndex(focusedRow)
+                : previewSelection && maxSelections <= 1 ? getSelectedItem() : null;
+        if (!(item instanceof PaperCard card) || !Forge.hasGamepad() || itemManager.isContextMenuOpen()
                 || !FModel.getPreferences().getPrefBoolean(FPref.UI_LIST_CARD_PREVIEW)) {
             return;
         }
-        final float right = width - PREVIEW_MANA_SYMBOLS * CardRenderer.MANA_SYMBOL_SIZE - 3 * FList.PADDING;
-        //leave the start of the rows free for the card names
-        final float w = Math.min((height - 2 * FList.PADDING) / FCardPanel.ASPECT_RATIO, right - width * 0.4f);
+        float right = width - PREVIEW_MANA_SYMBOLS * CardRenderer.MANA_SYMBOL_SIZE - 3 * FList.PADDING;
+        //leave the start of the rows free for the art and the start of the card names
+        final float w = Math.min((height - 2 * FList.PADDING) / FCardPanel.ASPECT_RATIO, right - width * 0.25f);
         final float h = w * FCardPanel.ASPECT_RATIO;
+        if (focusedRow >= 0) { //the pointer would be drawn over the card
+            final float t = Math.max(2f, Forge.getScreenHeight() / 260f);
+            g.drawRect(t, Color.GOLD, t / 2, list.getItemStartPosition(focusedRow) + t / 2,
+                    list.getWidth() - t, list.getListItemRenderer().getItemHeight() - t);
+            GamepadCursor.skipDraw();
+            right = width - getVisibleCostWidth(height) - 3 * FList.PADDING;
+        }
         CardRenderer.drawCard(g, card, right - w, (height - h) / 2, w, h, CardStackPosition.Top);
+    }
+
+    private float getVisibleCostWidth(float height) {
+        final float itemHeight = list.getListItemRenderer().getItemHeight();
+        float costWidth = PREVIEW_MIN_MANA_SYMBOLS * CardRenderer.MANA_SYMBOL_SIZE;
+        for (int i = Math.max(0, (int) (list.getScrollTop() / itemHeight)); i < list.getCount() && list.getItemStartPosition(i) < height; i++) {
+            if (getItemAtIndex(i) instanceof PaperCard card) {
+                costWidth = Math.max(costWidth, CardRenderer.getCardListItemCostWidth(card));
+            }
+        }
+        return maxSelections > 1 ? costWidth + 0.8f * (itemHeight - 2 * FList.PADDING) : costWidth; //the checkboxes move the costs
     }
 
     @Override

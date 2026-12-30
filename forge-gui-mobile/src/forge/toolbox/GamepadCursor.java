@@ -43,7 +43,7 @@ public final class GamepadCursor {
     private static float moveX, moveY, scrollX, scrollY;
     private static float idleTime, repeatTime;
     private static int repeatKey;
-    private static boolean visible, pressed, injecting, focusPending;
+    private static boolean visible, pressed, injecting, focusPending, skipDraw;
     private static int mouseX, mouseY;
     private static FContainer lastRoot;
     private static Target focus;
@@ -86,6 +86,16 @@ public final class GamepadCursor {
     /** True while an event from the gamepad is delivered, which has no event time of its own. */
     public static boolean isInjecting() {
         return injecting;
+    }
+
+    /** The row of this list the D-pad has jumped to, or -1. */
+    public static int getFocusedRow(FList<?> list) {
+        return visible && focus != null && focus.widget == list && focus.row < list.getCount() ? focus.row : -1;
+    }
+
+    /** Leave the pointer out of this frame, for a list that marks the focused row itself, below something it shows on top. */
+    public static void skipDraw() {
+        skipDraw = true;
     }
 
     //--- input from the controller listener
@@ -249,7 +259,9 @@ public final class GamepadCursor {
     }
 
     public static void draw() {
-        if (!visible) {
+        final boolean skip = skipDraw;
+        skipDraw = false;
+        if (!visible || skip) {
             return;
         }
         if (shapes == null) {
