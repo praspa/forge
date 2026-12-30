@@ -40,7 +40,7 @@ The list on the right of a match shows whose turn it is and the current phase. A
 
 The large preview of a selected card closes after 4 seconds, or when something new goes on the stack. Press the D-pad to see it again, or Y to keep the card open. Card Magnifier Seconds in the settings changes the time.
 
-In the list view of the deck editor, the D-pad also shows a large preview of the selected card. Touching the list closes it. Adventure shops do the same for the cards they sell. To turn it off, use Card Preview in Lists and Shops in the settings.
+In the list view of the deck editor and the Quest spell shop, the D-pad also shows a large preview of the selected card. Touching the list closes it. Adventure shops do the same for the cards they sell. To turn it off, use Card Preview in Lists and Shops in the settings.
 
 Selecting a text field opens the Steam keyboard. If it doesn't, press Steam + X.
 
