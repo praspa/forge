@@ -29,6 +29,7 @@ MINOR = [0, 2, 3, 5, 7, 8, 10]
 MAJOR = [0, 2, 4, 5, 7, 9, 11]
 BASS, CHUG_L, CHUG_R, RHY_L, RHY_R = 'bass', 'chug_l', 'chug_r', 'rhythm_l', 'rhythm_r'
 LEAD1, LEAD2, KEYS, STRINGS, ORGAN, DRUMS = 'lead1', 'lead2', 'keys', 'strings', 'organ', 'drums'
+PIANO, CLEAN, BRASS, TIMPANI = 'piano', 'clean', 'brass', 'timpani'
 
 # stem: (channel, General MIDI program, reverb, loudness in the mix in LUFS, ffmpeg filter)
 AMP = 'highpass=f=90,volume=26dB,asoftclip=type=tanh,highpass=f=80,lowpass=f=4200,equalizer=f=110:t=q:w=1:g=4,' \
@@ -47,6 +48,10 @@ STEMS = {
     KEYS: (5, 6, 40, -23, 'highpass=f=200'),
     STRINGS: (6, 48, 60, -26, 'highpass=f=180'),
     ORGAN: (7, 19, 60, -26, 'highpass=f=100'),
+    PIANO: (8, 0, 45, -22, 'highpass=f=60,equalizer=f=3000:t=q:w=1:g=2'),
+    CLEAN: (10, 27, 50, -24, 'highpass=f=120,chorus=0.7:0.9:45|60:0.3|0.25:0.3|0.4:2|1.6'),
+    BRASS: (11, 61, 60, -25, 'highpass=f=100'),
+    TIMPANI: (12, 47, 60, -26, 'highpass=f=40'),
 }
 
 # One bar each: X an open chord, x a muted chug, . let it ring, - silence. 16 steps, or 12 for a triplet feel.
@@ -68,6 +73,10 @@ GROOVES = {
     'ride': {KICK: 'x.......x.......', RIDE: 'x...x.x.x...x.x.'},
     'shuffle': {KICK: 'x.xx.xx.xx.x', SNARE: '...x.....x..', HAT: 'x..x..x..x..'},
     'shuffle2': {KICK: 'xxxxxxxxxxxx', SNARE: '...x.....x..', RIDE: 'x.xx.xx.xx.x'},
+    'soft': {KICK: 'x.........x.....', 37: '....x.......x...', HAT: 'x.x.x.x.x.x.x.x.'},
+    'ballad': {KICK: 'x.....x.x.....x.', SNARE: '....x.......x...', RIDE: 'x.x.x.x.x.x.x.x.'},
+    'prog': {KICK: 'x..x..x..x..x.x.', SNARE: '....x.......x...', RIDE: 'x...x...x...x...', HAT: '..x...x...x...x.'},
+    'strut': {KICK: 'x.....x.....', 37: '...x.....x..', HAT: 'x.xx.xx.xx.x'},
     'none': {},
 }
 
@@ -85,6 +94,8 @@ class Song:
         self.rng = random.Random(seed)
         self.beat = Fraction(0)
         self.shift = 0
+        self.touch = 0  # added to every velocity, for quiet sections
+        self.mix = {}  # stem: dB louder than its usual place in the mix
         self.notes = {s: [] for s in STEMS}  # (beat, length, pitch, velocity)
         self.wobble = {LEAD1: [], LEAD2: []}  # (beat, vibrato depth)
         self.tempos = [(Fraction(0), bpm)]
@@ -94,7 +105,7 @@ class Song:
 
     # --- helpers
     def add(self, stem, at, length, pitch, velocity):
-        self.notes[stem].append((at, length, pitch + (0 if stem == DRUMS else self.shift), velocity))
+        self.notes[stem].append((at, length, pitch + (0 if stem == DRUMS else self.shift), velocity + self.touch))
 
     def scale_for(self, tones):
         """The scale with its nearest notes bent to the chord, so 7 is raised over a major V."""
@@ -130,8 +141,12 @@ class Song:
 
     # --- one section of the song
     def section(self, name, chords, rhythm='gallop', groove='gallop', lead=None, harmony=None, solo=None, riff=None,
-                pad=None, arp=None, bass=True, fill=True, crash=True, up=0, bpm=None, keys_lead=False, level=0):
-        self.where, self.shift = f'{self.title} / {name}', up
+                pad=None, arp=None, bass=True, fill=True, crash=True, up=0, bpm=None, keys_lead=False, level=0,
+                lead_on=None, arp_on=KEYS, piano=None, pick=None, stabs=None, touch=0, scale=None, shuffle=None):
+        self.where, self.shift, self.touch = f'{self.title} / {name}', up, touch
+        usual = self.scale, self.shuffle
+        self.scale = scale or self.scale
+        self.shuffle = self.shuffle if shuffle is None else shuffle
         if bpm:
             self.tempos.append((self.beat, bpm))
         bars = self.bars(chords)
@@ -146,15 +161,22 @@ class Song:
             for at, size, (pc, _) in spans:
                 self.add(BASS, at, size, self.root(pc) - 12, 92)
         if lead:
-            self.play_melody(lead, spans, harmony, KEYS if keys_lead else LEAD1, level)
+            self.play_melody(lead, spans, harmony, lead_on or (KEYS if keys_lead else LEAD1), level)
         if solo:
             self.play_solo(solo.split(), spans)
         for stem in (pad or '').split():
             self.play_pad(stem, spans)
         if arp:
-            self.play_arp(arp, spans)
+            self.play_arp(arp, spans, arp_on)
+        if piano:
+            self.play_piano(piano, spans)
+        if pick:
+            self.play_pick(pick, spans)
+        if stabs:
+            self.play_stabs(stabs, spans)
         self.play_drums(groove, len(bars), fill, crash)
-        self.beat = end
+        self.beat, self.touch = end, 0
+        self.scale, self.shuffle = usual
 
     def play_rhythm(self, name, spans, bass):
         pattern = RHYTHMS[name]
@@ -298,12 +320,58 @@ class Song:
             for p in previous + ([self.root(pc)] if stem == ORGAN else [previous[0] + 12]):
                 self.add(stem, at, size * Fraction(49, 50), p, 88)
 
-    def play_arp(self, order, spans):
+    def play_arp(self, order, spans, stem=KEYS):
         step = Fraction(1, 3 if self.shuffle else 4)
         for at, size, (_, tones) in spans:
             ladder = [p for p in range(60, 90) if p % 12 in tones]
             for k in range(int(size / step)):
-                self.add(KEYS, at + k * step, step, ladder[int(order[k % len(order)])], 96 if k % 4 == 0 else 80)
+                self.add(stem, at + k * step, step, ladder[int(order[k % len(order)])], 96 if k % 4 == 0 else 80)
+
+    def play_piano(self, style, spans):
+        """broken: a flowing ballad, block: chords on every beat, strut: bass and chord in turn."""
+        for at, size, (pc, tones) in spans:
+            low = 36 + (pc - 36) % 12
+            ladder = [p for p in range(58, 86) if p % 12 in tones]
+            if style == 'broken':
+                step = Fraction(1, 3 if self.shuffle else 2)
+                for k in range(int(size / step)):
+                    self.add(PIANO, at + k * step, step * 2, ladder[(0, 1, 2, 3, 4, 3, 2, 1)[k % 8]], 84 if k % 4 else 94)
+                for k in range(0, int(size), 2):
+                    for p in (low, low + 12):
+                        self.add(PIANO, at + k, min(size, Fraction(2)), p, 90)
+                continue
+            for k in range(int(size)):
+                if style == 'block' or k % 2:
+                    for p in ladder[1:4]:
+                        self.add(PIANO, at + k, Fraction(9, 10) if style == 'block' else Fraction(1, 3), p, 98 - k % 2 * 8)
+                if k % 2 == 0:
+                    for p in (low, low + 12):
+                        self.add(PIANO, at + k, Fraction(2) if style == 'block' else Fraction(1, 2),
+                                 p + (7 if style == 'strut' and k % 4 else 0), 104)
+
+    def play_pick(self, order, spans):
+        """Clean guitar picked through the chord, left to ring."""
+        step = Fraction(1, 3 if self.shuffle else 2)
+        for at, size, (pc, tones) in spans:
+            root = self.root(pc)
+            ladder = [root] + [p for p in range(root + 7, root + 40) if p % 12 in tones]
+            for k in range(int(size / step)):
+                self.add(CLEAN, at + k * step, min(step * 4, size - k * step), ladder[int(order[k % len(order)])],
+                         98 if k % 4 == 0 else 84)
+
+    def play_stabs(self, pattern, spans):
+        """Short orchestra chords where the pattern has an X, and a timpani hit where it has an x."""
+        step = Fraction(4, len(pattern))
+        for at, size, (pc, tones) in spans:
+            low = 36 + (pc - 36) % 12
+            for i, c in enumerate(pattern[:int(size / step)]):
+                when = at + i * step
+                if c == 'X':
+                    for p in [q for q in range(53, 72) if q % 12 in tones][:4]:
+                        self.add(BRASS, when, Fraction(2, 5), p, 108)
+                        self.add(STRINGS, when, Fraction(2, 5), p + 12, 104)
+                if c in 'Xx':
+                    self.add(TIMPANI, when, Fraction(1, 2), low + (12 if low < 41 else 0), 110 if c == 'X' else 88)
 
     def play_drums(self, groove, count, fill, crash):
         parts = GROOVES[groove]
@@ -326,11 +394,19 @@ class Song:
                 for i, pitch in enumerate(order):
                     self.add(DRUMS, at + 2 + Fraction(2 * i, n), Fraction(1, 8), pitch, 100 + 2 * i)
 
-    def finish(self, symbol, degree, up=0):
-        """A last chord left to ring."""
+    def finish(self, symbol, degree, up=0, soft=False):
+        """A last chord left to ring, on the full band or on piano, clean guitar and strings."""
         self.where, self.shift = f'{self.title} / end', up
         pc, tones = chord(symbol)
         at = self.beat
+        if soft:
+            for stem, voice in {PIANO: (-12, 0, 7, 12, 19, 24), CLEAN: (0, 7, 12, 19)}.items():
+                for k, p in enumerate(voice):
+                    self.add(stem, at + Fraction(k, 8), Fraction(7), self.root(pc) + p + (tones[1] - pc) % 12 * (p == 19) - 7 * (p == 19), 80)
+            self.sing(LEAD1, at, Fraction(6), self.pitch(degree, tones), 84)
+            self.play_pad(STRINGS, [(at, Fraction(8), (pc, tones))])
+            self.beat += 10
+            return
         self.strum(at, Fraction(8), self.root(pc), True)
         self.add(BASS, at, Fraction(8), self.root(pc) - 12, 110)
         self.sing(LEAD1, at, Fraction(8), self.pitch(degree, tones), 108)
@@ -550,7 +626,196 @@ def dragonlords():
     return s
 
 
-SONGS = [dragonfire_gallop, golden_wyrm, demon_king, frostbound, hellgate, dragonlords]
+def fallen_king():
+    """A slow ballad: clean guitar and piano first, the whole band from the chorus on."""
+    s = Song('Embers of the Fallen King', 76, 64, MINOR, 40, 7)
+    s.programs[LEAD1] = 29
+    s.mix = {LEAD1: 1.5, PIANO: 1.5, CLEAN: 1, STRINGS: 2, RHY_L: -1.5, RHY_R: -1.5}
+    verse = ('5:1.5 4:.5 3:2 | 3:1.5 2:.5 1:2 | 5:1.5 6:.5 7:2 | 7:1.5 5:.5 4:2 |'
+             '8:1.5 7:.5 5:1 3 | 6:1.5 5:.5 3:2 | 4:1 5 6 8 | 7:3 r:1')
+    chorus = '10:2 8:1 10 | 11:1.5 10:.5 9:2 | 12:3 10:1 | 8:2 10:1 12 |'
+    first = chorus + '13:1.5 12:.5 10:2 | 11:1.5 12:.5 14:2 | 15:3 14:1 | 12:4'
+    second = chorus + '15:1.5 13:.5 11:2 | 14:2 12:1 9 | 10:1.5 9:.5 8:2 | 8:3 r:1'
+    s.section('intro', 'Em C G D', None, 'none', pick='01234321', piano='broken', pad=STRINGS, bass=False, crash=False)
+    s.section('verse', 'Em C G D Em C Am B', None, 'none', verse, pick='01234321', pad=STRINGS, touch=-14, crash=False)
+    s.section('verse 2', 'Em C G D Em C Am B', None, 'soft', verse, 2, pick='01234321', piano='broken', pad=STRINGS,
+              touch=-8, crash=False)
+    s.section('chorus', 'C D G Em C D Em Em', 'open', 'ballad', first, -2, piano='broken', pad=STRINGS)
+    s.section('chorus 2', 'C D G Em Am B Em Em', 'half', 'ballad', second, -2, piano='block', pad=STRINGS)
+    s.section('solo', 'Em D C B', 'half', 'ballad', '15:1.5 14:.5 12:1 10 | 11:1 12 14:2 | 13:1.5 12:.5 10:1 8 | 9:2 12',
+              piano='broken', pad=STRINGS, fill=False)
+    s.section('solo 2', 'Em D C B', 'half', 'ballad', solo='seq rise sweep pedal', piano='block', pad=STRINGS)
+    s.section('alone', 'Em C G D', None, 'none', '8:3 7:1 | 6:2 3 | 7:2 5 | 4:4', pad=STRINGS, piano='broken',
+              bass=False, crash=False, touch=-16)
+    s.section('last chorus', 'C D G Em C D Em Em', 'half', 'ballad', first, -2, piano='block', pad=STRINGS, up=2)
+    s.section('last chorus 2', 'C D G Em Am B Em Em', 'eighth', 'ballad', second, -2, piano='block', pad='strings organ',
+              up=2)
+    s.finish('Em', 8, up=2, soft=True)
+    return s
+
+
+def masquerade():
+    """A rock opera in five scenes: overture, the villain's strut, an aria, a duel and a finale in the major key."""
+    s = Song('Masquerade of the Dragon', 124, 60, MINOR, 40, 8)
+    s.mix = {PIANO: 2, BRASS: 2, STRINGS: 2, TIMPANI: 1, KEYS: 1}
+    overture = ('8:.5 9 10:1 12 10 | 11:1 10 8:2 | 9:.5 10 9:1 7:2 | 8:4 | 10:.5 11 12:1 13:2 | 13:1 12 11:2 |'
+                '12:1 11 9:2 | 7:2 9')
+    strut = ('5:2/3 5:1/3 5:2/3 6:1/3 5:1 3 | 1:2/3 3:1/3 5:1 8:2 | 7:2/3 7:1/3 7:2/3 8:1/3 9:1 7 | 5:1 7 9:2 |'
+             '10:2/3 9:1/3 8:1 5 8 | 11:2/3 10:1/3 8:1 6 8 | 9:2/3 8:1/3 7:1 5 7 | 8:3 r:1')
+    aria = ('5:1.5 6:.5 7:2 | 9:1.5 8:.5 7:2 | 8:1.5 9:.5 10:1 8 | 8:1 7 6:2 | 10:1.5 11:.5 12:2 | 11:1.5 10:.5 9:2 |'
+            '10:1 8 6 8 | 9:4')
+    duel = ('8:.5 9 10:1 12 10 | 13:1 12 10:2 | 11:.5 10 9:1 11 9 | 10:1 9 8:2 | 12:.5 13 12:1 15 12 | 13:1 12 10 13 |'
+            '15:1 13 11:2 | 12:1 11 9:2')
+    finale = ('3:1.5 4:.5 5:2 | 7:1.5 6:.5 5:2 | 6:1.5 7:.5 8:1 6 | 6:1 5 4:2 | 8:1.5 9:.5 10:2 | 9:1.5 8:.5 7:2 |'
+              '8:1 6 4 6 | 7:4')
+    finale2 = ('10:1.5 11:.5 12:2 | 14:1.5 13:.5 12:2 | 13:1.5 14:.5 15:1 13 | 13:1 12 11:2 | 15:1.5 14:.5 12:2 |'
+               '16:1.5 15:.5 14:2 | 15:1 13 11 13 | 12:2 14')
+    acts = 'Cm Fm G Cm Ab Fm G G'
+    s.section('overture', acts, None, 'none', overture, lead_on=STRINGS, stabs='X..X..X.x.X.xxxx', piano='block', crash=False)
+    s.section('overture 2', acts, 'push', 'rock', overture, 2, stabs='X..X..X.x.X.xxxx', piano='block')
+    s.section('strut', 'Cm Cm G G Cm Fm G Cm', None, 'strut', strut, lead_on=KEYS, piano='strut', shuffle=True, bpm=136,
+              crash=False, touch=-6)
+    s.section('strut 2', 'Cm Cm G G Cm Fm G Cm', 'shuffle', 'shuffle', strut, 2, piano='strut', stabs='X.....X.....',
+              shuffle=True)
+    s.section('aria', 'Eb Bb Cm Ab Eb Bb Ab Bb', None, 'none', aria, piano='broken', pad=STRINGS, bpm=84, bass=False,
+              crash=False, touch=-12)
+    s.section('aria 2', 'Eb Bb Cm Ab Eb Bb Ab G', 'open', 'ballad', aria.replace('10:1 8 6 8 | 9:4', '10:1 8 6 8 | 9:2 7'), 2,
+              piano='block', pad='strings brass')
+    s.section('duel', 'Cm Ab Bb Cm Cm Ab Fm G', 'gallop', 'gallop', duel, -2, bpm=172, pad=STRINGS)
+    s.section('duel solo', 'Cm Fm Bb Eb Ab Fm G G', 'gallop2', 'double', solo='seq seqk sweep sweepk rise risek pedal= trem=',
+              stabs='X.......X.......')
+    s.section('overture again', acts, 'gallop2', 'double', overture, 2, stabs='X..X..X.x.X.xxxx', pad=ORGAN)
+    s.section('finale', 'C G Am F C G F G', 'half', 'half', finale, 2, piano='block', pad='strings brass', bpm=100,
+              scale=MAJOR)
+    s.section('finale 2', 'C G Am F C G F G', 'drive', 'rock', finale2, -2, piano='block', pad='strings brass organ',
+              scale=MAJOR, stabs='X.......X.x.xxxx', bpm=108)
+    s.finish('C', 8)
+    return s
+
+
+def blackmoor():
+    """A quiet clean guitar opening, then twin guitars over a steady gallop."""
+    s = Song('Banners over Blackmoor', 100, 59, MINOR, 40, 9)
+    s.mix = {CLEAN: 1, BASS: 2}
+    dawn = ('8:2 10:1 9 | 8:1.5 7:.5 6:2 | 10:2 12:1 10 | 11:3 9:1 | 12:2 10:1 12 | 13:1.5 12:.5 10:2 |'
+            '11:1.5 10:.5 8:2 | 9:4')
+    theme = ('8:.5 10 8 10 12:1 10 | 12:.5 11 10 9 8:1 5 | 10:.5 8 10 8 13:1 10 | 11:.5 9 11 9 14:1 11 |'
+             '15:.5 14 12 14 15:1 12 | 10:.5 11 12 11 10:1 8 | 13:.5 12 10 12 13:1 15 | 14:1 12 9:2')
+    verse = ('5:1.5 5:.5 8:1 7 | 9:1.5 7:.5 4:2 | 6:1.5 5:.5 3:2 | 4:1 5 7:2 | 8:1.5 8:.5 10:1 8 | 9:1 11 9:2 |'
+             '10:1.5 9:.5 8:1 6 | 7:3 r:1')
+    chorus = ('13:1.5 12:.5 10:2 | 11:1 12 14:2 | 12:2 10:1 8 | 10:3 9:1 | 13:1.5 12:.5 10:1 13 | 14:2 11:1 9 |'
+              '10:1.5 9:.5 8:2 | 12:4 | 11:1 13 15:2 | 13:2 10 | 12:1.5 10:.5 12:1 14 | 14:2 11 | 15:1.5 14:.5 13:2 |'
+              '16:2 14 | 14:3 12:1 | 9:2 12')
+    line = 'Bm Bm G A Bm Bm G F#'
+    changes = 'G A Bm D G A Bm Bm Em G D A G A F# F#'
+    s.section('dawn', 'Bm G D A Bm G Em F#', None, 'none', dawn, pick='01232123', pad=STRINGS, crash=False, touch=-10)
+    s.section('muster', 'Bm Bm Bm Bm', 'gallop', 'toms', bpm=164)
+    s.section('theme', line, 'gallop', 'gallop', theme, fill=False)
+    s.section('theme twin', line, 'gallop', 'gallop', theme, 2)
+    s.section('verse', 'Bm A G A Bm A G F#', 'gallop', 'gallop', verse, level=-8)
+    s.section('chorus', changes, 'gallop2', 'ride', chorus, -2, pad=STRINGS)
+    s.section('theme again', line, 'gallop', 'gallop', theme, 2)
+    s.section('solo', 'Bm G D A Bm G Em F#', 'gallop', 'speed', solo='trem seq sweep rise')
+    s.section('twin solo', 'Bm A G A Bm A G F#', 'gallop2', 'double', solo='seq= pedal= sweep= seq=')
+    s.section('field', 'Bm G D A Bm G Em F#', 'half', 'half', dawn, 2, pad=STRINGS, pick='01232123')
+    s.section('last chorus', changes, 'gallop2', 'double', chorus, -2, pad=STRINGS)
+    s.section('last theme', line, 'gallop2', 'double', theme, 2, pad=STRINGS)
+    s.finish('Bm', 8)
+    return s
+
+
+def morning_star():
+    """The happy one: very fast, in a major key, with a chorus made to be shouted along to."""
+    s = Song('Riders of the Morning Star', 204, 57, MAJOR, 40, 10)
+    s.programs[KEYS] = 81
+    theme = ('8:.5 9 10 8 12:1 10 | 13:.5 12 11 12 13:1 11 | 12:.5 11 10 11 12:1 8 | 9:1 7 9:2 |'
+             '10:.5 11 12 10 13:1 12 | 11:.5 12 13 11 15:1 13 | 13:1 11 9 11 | 12:2 14')
+    verse = ('5:1.5 4:.5 3:2 | 3:1 5 8:2 | 4:1 6 8:2 | 6:1.5 5:.5 4:2 | 6:1 8 10:2 | 10:1.5 9:.5 8:2 | 9:1 8 7:2 |'
+             '9:3 r:1')
+    chorus = ('12:2 10:1 8 | 9:1.5 10:.5 9:1 7 | 8:1 9 10:2 | 11:1.5 10:.5 8:2 | 12:2 10:1 12 | 14:1.5 13:.5 12:2 |'
+              '13:1.5 12:.5 11:1 13 | 12:3 9:1 | 15:2 12:1 10 | 14:1.5 12:.5 10:2 | 13:1 14 15:2 | 15:1.5 13:.5 11:2 |'
+              '11:1 12 13:2 | 13:1 14 15:2 | 16:2 14 | 12:2 9')
+    line = 'A D A E F#m D Bm E'
+    changes = 'A E F#m D A E D E A C#m F#m D Bm D E E'
+    s.section('intro', line, 'open', 'toms', theme, lead_on=KEYS, pad=STRINGS)
+    s.section('theme', line, 'speed', 'speed', theme, 2)
+    s.section('verse', 'A A D D F#m F#m E E', 'chug', 'speed', verse, level=-10, fill=False)
+    s.section('verse 2', 'A A D D F#m F#m E E', 'chug', 'double', verse, 2, level=-6, arp='0121')
+    s.section('chorus', changes, 'speed', 'double', chorus, -2, pad=STRINGS)
+    s.section('theme again', line, 'speed', 'speed', theme, 2)
+    s.section('solo', 'F#m D A E F#m D Bm C#', 'chug', 'speed', solo='sweep rise seq pedal')
+    s.section('key duel', 'F#m D A E F#m D Bm C#', 'chug', 'double', solo='seqk seq sweepk sweep risek rise trem= trem=',
+              pad=STRINGS)
+    s.section('crowd', changes, None, 'toms', chorus, pad='strings organ', level=-6)
+    s.section('last chorus', changes, 'speed', 'double', chorus, -2, pad=STRINGS, up=2, arp='0121')
+    s.section('last theme', line, 'speed', 'double', theme, 2, pad=STRINGS, up=2)
+    s.finish('A', 8, up=2)
+    return s
+
+
+def obsidian_tower():
+    """Dark and progressive: a riff in seven over drums in four, clean guitar verses and a wide chorus."""
+    s = Song('Whispers in the Obsidian Tower', 112, 62, MINOR, 38, 11)
+    s.programs.update({KEYS: 90, LEAD1: 29})
+    s.mix = {CLEAN: 2, KEYS: -1}
+    seven = '1p:1/2 1m:1/4 1m:1/4 4p:1/2 1m:1/4 1m:1/4 3p:1/2 2bp:1/2 1m:1/2 '
+    riff = seven * 4 + '0p:1 1p:1'
+    verse = ('5:3 3:1 | 6:1.5 5:.5 3:2 | 4:2 2 | 5:1.5 4:.5 2:2 | 8:3 7:1 | 6:1 8 10:2 | 11:1.5 10:.5 8:2 | 9:2 7')
+    rise = '8:1 11 13:2 | 12:1 11 9:2 | 10:1 13 15:2 | 14:2 16'
+    chorus = ('12:3 10:1 | 14:2 12 | 11:1.5 12:.5 9:2 | 8:1 9 11:2 | 15:3 12:1 | 14:1.5 12:.5 10:2 | 13:2 15 | 14:2 12')
+    calm = 'Dm Bb C Am Dm Bb Gm A'
+    changes = 'Dm F C Gm Dm F Bb A'
+    s.section('whispers', 'Dm Bb C Am', None, 'none', pick='02134312', pad='keys strings', crash=False)
+    s.section('riff', 'Dm Dm Dm Dm', riff=riff, groove='prog')
+    s.section('riff 2', 'Dm Dm Dm Dm', riff=riff, groove='prog', lead='8:4 | 10:3 9:1 | 8:4 | 5:4', harmony=2, level=-8)
+    s.section('verse', calm, None, 'soft', verse, pick='02134312', pad=KEYS, crash=False, touch=-6)
+    s.section('rise', 'Gm A Bb C', 'push', 'rock', rise, pad='keys strings')
+    s.section('chorus', changes, 'half', 'half', chorus, -2, pad='strings keys', pick='02134312')
+    s.section('riff again', 'Dm Dm Dm Dm', riff=riff, groove='prog')
+    s.section('verse 2', calm, 'open', 'prog', verse, 2, pick='02134312', pad=KEYS, level=-6)
+    s.section('rise 2', 'Gm A Bb C', 'push', 'rock', rise, 2, pad='keys strings')
+    s.section('chorus 2', changes, 'drive', 'rock', chorus, -2, pad='strings keys')
+    s.section('solo', 'Dm Bb C Am Dm Bb Gm A', 'push', 'prog', solo='seq trem sweep rise pedal seq= sweep= trem=', pad=KEYS)
+    s.section('void', 'Bb C Dm Dm', None, 'none', '10:4 | 9:4 | 8:4 | 5:4', pick='02134312', pad='strings keys', crash=False,
+              touch=-14)
+    s.section('last chorus', changes, 'drive', 'rock', chorus, -2, pad='strings keys', up=3, arp='0121')
+    s.section('last chorus 2', changes, 'eighth', 'double', chorus, -2, pad='strings keys', up=3)
+    s.section('end riff', 'Dm Dm Dm Dm', riff=riff, groove='prog', up=3, pad=STRINGS)
+    s.finish('Dm', 8, up=3)
+    return s
+
+
+def winter_wyvern():
+    """Fast and melancholy, with piano running through it and a slow piano break."""
+    s = Song('Night of the Winter Wyvern', 186, 55, MINOR, 40, 12)
+    s.programs[KEYS] = 81
+    s.mix = {PIANO: 2.5, STRINGS: 1}
+    theme = ('15:.5 14 12 14 15:1 17 | 13:.5 12 10 12 13:1 15 | 14:.5 13 11 13 14:1 16 | 17:1.5 16:.5 14:2 |'
+             '19:.5 17 15 17 19:1 17 | 17:.5 15 13 15 17:1 15 | 18:.5 17 15 17 18:1 15 | 16:1 14 12:2')
+    verse = ('8:2 10 | 11:1 10 9:2 | 10:1.5 9:.5 8:2 | 7:2 10 | 8:1 9 11:2 | 12:1.5 10:.5 8:2 | 9:2 7 | 12:4')
+    chorus = ('15:2 13:1 10 | 14:1.5 13:.5 11:2 | 12:1 14 15:2 | 17:3 16:1 | 15:1.5 14:.5 13:2 | 16:2 14:1 11 | 15:4 |'
+              '12:2 15 | 18:1.5 17:.5 15:2 | 16:1.5 15:.5 14:2 | 14:1 15 17:2 | 15:2 13 | 11:1 13 15:2 | 18:2 15 |'
+              '16:3 14:1 | 12:2 16')
+    line = 'Gm Eb F Bb Gm Eb Cm D'
+    changes = 'Eb F Gm Bb Eb F Gm Gm Cm F Bb Eb Cm Cm D D'
+    s.section('snowfall', line, None, 'none', theme, lead_on=PIANO, piano='broken', pad=STRINGS, bass=False, crash=False, bpm=132)
+    s.section('theme', line, 'speed', 'speed', theme, pad=STRINGS, bpm=186, fill=False)
+    s.section('theme twin', line, 'speed', 'double', theme, -2, pad=STRINGS, piano='block')
+    s.section('verse', 'Gm F Eb Bb Cm Gm D D', 'chug', 'speed', verse, arp='0121', arp_on=PIANO, level=-6)
+    s.section('verse 2', 'Gm F Eb Bb Cm Gm D D', 'chug', 'double', verse, 2, arp='0123', arp_on=PIANO, level=-4)
+    s.section('chorus', changes, 'half', 'double', chorus, -2, pad=STRINGS, piano='block')
+    s.section('theme again', line, 'speed', 'speed', theme, -2, pad=STRINGS)
+    s.section('duel', line, 'chug', 'speed', solo='seqk seq sweepk sweep risek rise pedalk pedal', pad=STRINGS)
+    s.section('alone', 'Eb F Gm Bb Cm Gm D D', None, 'none', piano='broken', pad=STRINGS, bass=False, crash=False, bpm=93,
+              touch=-12, lead='8:2 6:1 8 | 9:1.5 8:.5 7:2 | 8:3 7:1 | 5:2 7 | 11:1.5 10:.5 8:2 | 10:2 8 | 9:3 8:1 | 7:4')
+    s.section('last chorus', changes, 'speed', 'double', chorus, -2, pad=STRINGS, piano='block', bpm=186, up=2)
+    s.section('last theme', line, 'speed', 'double', theme, -2, pad=STRINGS, arp='0121', arp_on=PIANO, up=2)
+    s.finish('Gm', 8, up=2)
+    return s
+
+
+SONGS = [dragonfire_gallop, golden_wyrm, demon_king, frostbound, hellgate, dragonlords,
+         fallen_king, masquerade, blackmoor, morning_star, obsidian_tower, winter_wyvern]
 
 
 # --------------------------------------------------------------- rendering
@@ -607,7 +872,7 @@ def render(song, soundfont, out, target, workers):
             if played.returncode or not raw.exists():
                 raise RuntimeError(f'Could not play {stem}: {played.stderr[-2000:]}')
             ffmpeg('-i', raw, '-af', STEMS[stem][4], '-ar', 44100, '-c:a', 'pcm_f32le', done)
-            return done, STEMS[stem][3] - loudness(done)
+            return done, STEMS[stem][3] + song.mix.get(stem, 0) - loudness(done)
 
         parts = list(pool.map(stem_audio, used))
         inputs = [a for path, _ in parts for a in ('-i', path)]
